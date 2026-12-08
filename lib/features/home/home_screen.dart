@@ -4,14 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/sets/set_definition.dart';
 import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
+import '../../data/drafts/draft_store.dart';
 import '../update/update_checker.dart';
 import 'set_screen.dart';
 
 /// Schermata iniziale: elenco delle espansioni disponibili.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.repository, this.checkUpdates = true});
+  const HomeScreen({
+    super.key,
+    required this.repository,
+    required this.drafts,
+    this.checkUpdates = true,
+  });
 
   final CardRepository repository;
+  final DraftStore drafts;
   final bool checkUpdates;
 
   @override
@@ -51,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => SetScreen(set: set, repository: repository),
+                      builder: (_) => SetScreen(set: set, repository: repository, drafts: widget.drafts),
                     )),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -78,7 +85,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               const SizedBox(height: 24),
               const Text(
-                'Altre espansioni, inviti tra amici e il draft vero e proprio arriveranno nei prossimi passi.',
+                'Apri un\'espansione per fare un draft contro i bot o riprendere i tuoi draft salvati. '
+                'Altre espansioni e gli inviti tra amici arriveranno nei prossimi passi.',
                 style: TextStyle(color: Colors.grey),
               ),
             ],

@@ -1,9 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/booster/card_pool.dart';
 import '../../core/draft/deck.dart';
+import '../../core/draft/saved_draft.dart';
 import '../../core/models/booster_pack.dart';
+import '../../core/models/mtg_card.dart';
 import '../../core/sets/set_definition.dart';
+import '../../data/drafts/draft_store.dart';
+import 'playtest_screen.dart';
 import 'widgets/pool_grid.dart';
 
 const _landLabels = {
@@ -17,17 +22,73 @@ const _landLabels = {
 /// Costruzione del mazzo da 40 carte con le carte del draft.
 /// Si tocca una carta per spostarla tra mazzo e panchina.
 class DeckBuilderScreen extends StatefulWidget {
-  const DeckBuilderScreen({super.key, required this.set, required this.pool});
+  const DeckBuilderScreen({
+    super.key,
+    required this.set,
+    required this.saved,
+    this.store,
+    this.cardPool,
+  });
 
   final SetDefinition set;
-  final List<PackCard> pool;
+
+  /// Draft salvato: contiene le carte prese e il mazzo.
+  final SavedDraft saved;
+
+  /// Se presente, ogni modifica al mazzo viene salvata sul telefono.
+  final DraftStore? store;
+
+  /// Carte del set (per le immagini delle terre base nella prova del mazzo).
+  final CardPool? cardPool;
+
+  List<PackCard> get pool => saved.pool;
 
   @override
   State<DeckBuilderScreen> createState() => _DeckBuilderScreenState();
 }
 
 class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
-  late LimitedDeck _deck = LimitedDeck.auto(widget.pool);
+  late LimitedDeck _deck;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.saved;
+    _deck = s.deckBuilt
+        ? LimitedDeck(s.pool,
+            main: {...s.deckMain.where((i) => i >= 0 && i < s.pool.length)},
+            basics: s.deckBasics)
+        : LimitedDeck.auto(s.pool);
+    _persist();
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _persist();
+  }
+
+  /// Salva il mazzo nel draft (e sul telefono se c'e' lo store).
+  void _persist() {
+    final s = widget.saved;
+    s.deckBuilt = true;
+    s.deckMain
+      ..clear()
+      ..addAll(_deck.main);
+    s.deckBasics
+      ..clear()
+      ..addAll(_deck.basics);
+    widget.store?.save(s);
+  }
+
+  void _playtest() {
+    final prints = widget.cardPool == null
+        ? const <String, MtgCard>{}
+        : basicPrintsFrom(widget.cardPool!.raw('defaultBasic'));
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PlaytestScreen(deck: _deck.allCards(prints)),
+    ));
+  }
 
   /// Indici ordinati per colore e costo.
   List<int> _sorted(Iterable<int> indexes) =>
@@ -69,7 +130,7 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Draft finito! Hai ${widget.pool.length} carte.',
+                  Text('Hai ${widget.pool.length} carte dal draft. Il mazzo si salva da solo.',
                       style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 4, children: [
@@ -92,6 +153,11 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
                       onPressed: () => setState(_deck.suggestBasics),
                       icon: const Icon(Icons.landscape),
                       label: const Text('Terre automatiche'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _deck.size > 0 ? _playtest : null,
+                      icon: const Icon(Icons.casino),
+                      label: const Text('Prova il mazzo'),
                     ),
                   ]),
                   const SizedBox(height: 4),
@@ -141,7 +207,7 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'Prossimamente: giocare la partita con questo mazzo e fare il draft con gli amici.',
+                'Prossimamente: il draft con gli amici.',
                 textAlign: TextAlign.center,
               ),
             ),

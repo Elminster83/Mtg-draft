@@ -11,6 +11,9 @@ App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gath
 3. Il pulsante in alto a destra mostra le carte scelte finora.
 4. Alla fine si apre la costruzione del mazzo: l'app propone un mazzo da 23 carte + 17 terre nei tuoi due colori principali. Tocca una carta per spostarla tra mazzo e panchina, regola le terre base con + e -, e copia la lista con l'icona in alto.
 
+5. **Tutto si salva da solo** sul telefono: draft in corso, carte scelte e mazzo. Nella pagina dell'espansione, sotto "I tuoi draft", tocchi un draft in corso per riprenderlo o un mazzo finito per modificarlo. L'icona del cestino lo elimina.
+6. **Prova il mazzo**: dalla costruzione del mazzo. Peschi 7 carte, puoi fare mulligan (regola di Londra: ripeschi 7 e metti in fondo una carta per ogni mulligan), poi giochi i turni da solo: tocca una carta in mano per giocarla, tocca una carta sul campo per tapparla (tienila premuta per riprenderla in mano), "Pesca" e "Turno successivo".
+
 I bot scelgono per rarita' (mitica > rara > non comune > comune) e, dopo le prime 4 scelte, preferiscono i loro due colori principali, con un po' di casualita'.
 
 Espansioni disponibili: **Reality Fracture** (codice `FRA`).
@@ -63,9 +66,12 @@ lib/
       bot_drafter.dart        # giocatore simulato
       local_draft.dart        # tu + bot in locale; bustine generate da un seed
       deck.dart               # mazzo da 40 carte, terre base suggerite
+      saved_draft.dart        # draft salvato (seed + scelte + carte + mazzo)
+      goldfish.dart           # prova del mazzo: mano, mulligan, turni
   data/
     scryfall/                 # client API Scryfall (tutte le pagine, User-Agent, pause tra richieste)
     cache/                    # salvataggio su disco in JSON, un file per set
+    drafts/                   # draft e mazzi salvati, un file JSON per draft
     card_repository.dart      # cache prima, Scryfall se manca
   features/
     home/                     # scelta espansione, download dati, apertura bustine
@@ -112,6 +118,6 @@ Fonti: [Collecting Reality Fracture](https://magic.wizards.com/en/news/feature/c
 2. Multiplayer con inviti tra amici (stesso seed per generare le stesse bustine su tutti i telefoni).
 3. Altre espansioni.
 
-Per il multiplayer il motore del draft (`DraftEngine`) non sa chi siede ai posti: riceve "il posto N sceglie la carta K" e passa le bustine. Bastera' sostituire i bot con giocatori remoti che inviano le loro scelte; con lo stesso seed tutti i telefoni generano le stesse bustine.
+Per il multiplayer il motore del draft (`DraftEngine`) non sa chi siede ai posti: riceve "il posto N sceglie la carta K" e passa le bustine. Bastera' sostituire i bot con giocatori remoti che inviano le loro scelte; con lo stesso seed tutti i telefoni generano le stesse bustine. Nel multiplayer un giocatore vede la bustina solo dopo che il vicino ha scelto: il motore lo gestisce gia' (ogni posto ha la sua coda di bustine) e la schermata del draft mostra "In attesa della prossima bustina" quando la coda e' vuota.
 
 Dati e immagini delle carte: [Scryfall](https://scryfall.com). La foto della bustina e' l'immagine ufficiale del prodotto pubblicata da Wizards of the Coast sul sito WPN: l'app la scarica al momento, non e' inclusa nel repository. Magic: The Gathering e' un marchio di Wizards of the Coast. App non ufficiale, per uso privato.

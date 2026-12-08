@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/booster/card_pool.dart';
 import '../../core/draft/draft_rules.dart';
 import '../../core/draft/local_draft.dart';
+import '../../core/draft/saved_draft.dart';
 import '../../core/models/booster_pack.dart';
 import '../../core/sets/set_definition.dart';
+import '../../data/drafts/draft_store.dart';
 import '../pack_opening/widgets/card_carousel.dart';
 import '../pack_opening/widgets/pack_tear_opener.dart';
 import 'deck_builder_screen.dart';
@@ -12,10 +15,24 @@ import 'widgets/pool_grid.dart';
 /// Il draft vero e proprio: all'inizio di ogni giro si strappa la bustina,
 /// poi si scorrono le carte e se ne sceglie una alla volta.
 class DraftScreen extends StatefulWidget {
-  const DraftScreen({super.key, required this.set, required this.draft});
+  const DraftScreen({
+    super.key,
+    required this.set,
+    required this.draft,
+    this.saved,
+    this.store,
+    this.cardPool,
+  });
 
   final SetDefinition set;
   final LocalDraft draft;
+
+  /// Salvataggio sul telefono (si aggiorna a ogni scelta).
+  final SavedDraft? saved;
+  final DraftStore? store;
+
+  /// Carte del set, per le stampe delle terre base nella prova del mazzo.
+  final CardPool? cardPool;
 
   @override
   State<DraftScreen> createState() => _DraftScreenState();
@@ -41,12 +58,42 @@ class _DraftScreenState extends State<DraftScreen> {
       draft.pick(index);
       _lastPick = card.card.name;
     });
+    _save();
     if (draft.isFinished) _finish();
   }
 
+  void _save() {
+    final saved = widget.saved;
+    if (saved == null) return;
+    saved.picks
+      ..clear()
+      ..addAll(draft.humanPicks);
+    saved.pool
+      ..clear()
+      ..addAll(draft.humanPool);
+    saved.finished = draft.isFinished;
+    widget.store?.save(saved);
+  }
+
   void _finish() {
+    final saved = widget.saved ??
+        SavedDraft(
+          id: 'temp',
+          setCode: widget.set.code,
+          setName: widget.set.name,
+          createdAt: DateTime.now(),
+          players: draft.players,
+          seed: 0,
+          pool: List.of(draft.humanPool),
+          finished: true,
+        );
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => DeckBuilderScreen(set: widget.set, pool: draft.humanPool),
+      builder: (_) => DeckBuilderScreen(
+        set: widget.set,
+        saved: saved,
+        store: widget.saved == null ? null : widget.store,
+        cardPool: widget.cardPool,
+      ),
     ));
   }
 
@@ -55,7 +102,9 @@ class _DraftScreenState extends State<DraftScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Abbandonare il draft?'),
-        content: const Text('Le carte scelte finora andranno perse.'),
+        content: Text(widget.store != null
+            ? 'Il draft resta salvato: puoi riprenderlo dalla pagina dell\'espansione.'
+            : 'Le carte scelte finora andranno perse.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continua')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Esci')),
