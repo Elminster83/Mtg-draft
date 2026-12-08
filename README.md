@@ -2,7 +2,7 @@
 
 App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gathering con gli amici.
 
-**Stato attuale (passo 2):** si sceglie l'espansione, si generano bustine virtuali con la composizione reale delle Play Booster, si apre la bustina con l'animazione di strappo e si scorrono le carte. Si puo' fare un **booster draft contro giocatori simulati (bot)** da 4 a 8 posti e alla fine costruire un mazzo da 40 carte. Gli inviti e il multiplayer tra amici arriveranno nei prossimi passi.
+**Stato attuale (passo 2):** si sceglie l'espansione, si generano bustine virtuali con la composizione reale delle Play Booster, si apre la bustina con l'animazione di strappo e si scorrono le carte. Si puo' fare un **booster draft contro giocatori simulati (bot)** da 4 a 8 posti e alla fine costruire un mazzo da 40 carte. Con il **draft online** si gioca con gli amici, ognuno dal suo telefono, entrando nella stessa stanza con un codice.
 
 ### Booster draft contro i bot
 
@@ -13,6 +13,16 @@ App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gath
 
 5. **Tutto si salva da solo** sul telefono: draft in corso, carte scelte e mazzo. Nella pagina dell'espansione, sotto "I tuoi draft", tocchi un draft in corso per riprenderlo o un mazzo finito per modificarlo. L'icona del cestino lo elimina.
 6. **Prova il mazzo**: dalla costruzione del mazzo. Peschi 7 carte, puoi fare mulligan (regola di Londra: ripeschi 7 e metti in fondo una carta per ogni mulligan), poi giochi i turni da solo: tocca una carta in mano per giocarla, tocca una carta sul campo per tapparla (tienila premuta per riprenderla in mano), "Pesca" e "Turno successivo".
+
+### Draft online con gli amici
+
+1. Chi organizza apre l'espansione, tocca "Draft online con gli amici", scrive il suo nome e tocca "Crea una stanza". Riceve un codice di 5 lettere (per esempio `K7MPQ`) e lo manda agli amici con "Invia su WhatsApp" o "Copia invito".
+2. Gli amici, dalla schermata iniziale, toccano "Entra in una stanza con un codice", scrivono nome e codice. Compaiono nella lista "Al tavolo".
+3. Chi organizza sceglie quanti posti ha il tavolo (da 2 a 8): i posti liberi li occupano i bot. Poi tocca "Inizia il draft".
+4. Ognuno strappa la sua bustina e sceglie. La bustina passa al vicino solo dopo la sua scelta: se il vicino ci mette di piu', compare "In attesa che ... scelga".
+5. Se l'app si chiude si rientra dalla pagina dell'espansione (sotto "I tuoi draft") o riscrivendo il codice. Alla fine ognuno costruisce il suo mazzo come nel draft contro i bot.
+
+Il draft online usa Firebase (piano gratuito): accesso anonimo, niente registrazione. Vedi "Configurare Firebase" piu' sotto.
 
 I bot scelgono per rarita' (mitica > rara > non comune > comune) e, dopo le prime 4 scelte, preferiscono i loro due colori principali, con un po' di casualita'.
 
@@ -38,6 +48,18 @@ Perche' funzioni, tutte le versioni devono essere firmate con la stessa chiave. 
 | `ANDROID_KEY_PASSWORD` | password della chiave |
 
 Senza i secret la build funziona lo stesso ma usa una chiave di debug diversa ogni volta (non aggiornabile) e non pubblica Release. Conserva una copia del file `.jks`: se si perde, l'unico modo per installare le versioni future e' disinstallare l'app.
+
+## Configurare Firebase (draft online)
+
+1. Su [console.firebase.google.com](https://console.firebase.google.com) crea un progetto (Analytics non serve).
+2. Authentication > Metodo di accesso: attiva **Anonimo**.
+3. Firestore Database > Crea database (modalita' produzione), poi nella scheda **Regole** incolla il contenuto di [`firestore.rules`](firestore.rules) e pubblica.
+4. Impostazioni progetto > Le tue app > Android, pacchetto `it.marco.mtgdraft.mtg_draft`, scarica `google-services.json`.
+5. Copia i valori del file in `lib/data/online/firebase_config.dart` (`api_key.current_key`, `client_info.mobilesdk_app_id`, `project_info.project_number`, `project_info.project_id`). Non sono segreti: chi puo' fare cosa lo decidono le regole.
+
+Senza configurazione l'app funziona lo stesso, con il draft online disattivato.
+
+Come funziona: chi ospita genera le bustine e le salva nella stanza; ogni scelta e' un documento in `rooms/{codice}/picks`. Ogni telefono tiene la sua copia del draft (`lib/core/online/online_draft.dart`) e fa scegliere i bot da solo con lo stesso seed: siccome ogni posto riceve bustine da un solo vicino, tutti i telefoni arrivano allo stesso risultato anche se le scelte arrivano in ordine diverso.
 
 ## Compilare in locale
 
@@ -67,17 +89,21 @@ lib/
       local_draft.dart        # tu + bot in locale; bustine generate da un seed
       deck.dart               # mazzo da 40 carte, terre base suggerite
       saved_draft.dart        # draft salvato (seed + scelte + carte + mazzo)
+      draft_session.dart      # cio' che la schermata del draft usa (locale o online)
+    online/                   # modelli della stanza e draft online sincronizzato
       goldfish.dart           # prova del mazzo: mano, mulligan, turni
   data/
     scryfall/                 # client API Scryfall (tutte le pagine, User-Agent, pause tra richieste)
     cache/                    # salvataggio su disco in JSON, un file per set
     drafts/                   # draft e mazzi salvati, un file JSON per draft
+    online/                   # Firebase: stanze, sala d'attesa, scelte (room_service.dart)
     card_repository.dart      # cache prima, Scryfall se manca
   features/
     home/                     # scelta espansione, download dati, apertura bustine
     pack_opening/             # animazione di strappo + carosello delle carte
     update/                   # controllo aggiornamenti su GitHub Releases
     draft/                    # schermate del draft: impostazioni, scelta carte, costruzione mazzo
+    online/                   # crea/entra in una stanza, sala d'attesa, draft online
 assets/sets/fra.json          # composizione bustine di Reality Fracture
 ```
 

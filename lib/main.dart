@@ -6,6 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'data/cache/card_cache.dart';
 import 'data/card_repository.dart';
 import 'data/drafts/draft_store.dart';
+import 'data/online/online_prefs.dart';
+import 'data/online/room_service.dart';
 import 'features/home/home_screen.dart';
 
 Future<void> main() async {
@@ -15,6 +17,8 @@ Future<void> main() async {
     cache: CardCache(Directory('${docs.path}/card_cache')),
   );
   final drafts = DraftStore(Directory('${docs.path}/drafts'));
+  OnlinePrefs.instance = OnlinePrefs(File('${docs.path}/online.json'));
+  await RoomService.init();
   runApp(MtgDraftApp(repository: repository, drafts: drafts));
 }
 

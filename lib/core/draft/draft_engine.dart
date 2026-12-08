@@ -124,6 +124,9 @@ class DraftEngine {
     return pick;
   }
 
+  /// Numero della prossima scelta da [pack] (da 1).
+  int nextPickNumber(DraftPack pack) => _packSize(pack) - pack.cards.length + 1;
+
   final Map<String, int> _sizes = {};
   int _packSize(DraftPack p) => _sizes[p.id]!;
 

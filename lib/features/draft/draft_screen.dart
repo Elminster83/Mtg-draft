@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/booster/card_pool.dart';
 import '../../core/draft/draft_rules.dart';
-import '../../core/draft/local_draft.dart';
+import '../../core/draft/draft_engine.dart';
+import '../../core/draft/draft_session.dart';
 import '../../core/draft/saved_draft.dart';
 import '../../core/models/booster_pack.dart';
 import '../../core/sets/set_definition.dart';
@@ -22,10 +25,26 @@ class DraftScreen extends StatefulWidget {
     this.saved,
     this.store,
     this.cardPool,
+    this.changes,
+    this.onPicked,
+    this.waitingBuilder,
+    this.exitMessage,
   });
 
   final SetDefinition set;
-  final LocalDraft draft;
+  final DraftSession draft;
+
+  /// Draft online: segnala che sono arrivate scelte dalla rete.
+  final Stream<void>? changes;
+
+  /// Draft online: chiamata dopo ogni scelta del giocatore, per inviarla.
+  final void Function(DraftPick pick, int index)? onPicked;
+
+  /// Cosa mostrare mentre si aspetta la bustina dal vicino.
+  final WidgetBuilder? waitingBuilder;
+
+  /// Testo della finestra "Abbandonare il draft?".
+  final String? exitMessage;
 
   /// Salvataggio sul telefono (si aggiorna a ogni scelta).
   final SavedDraft? saved;
@@ -39,7 +58,28 @@ class DraftScreen extends StatefulWidget {
 }
 
 class _DraftScreenState extends State<DraftScreen> {
-  LocalDraft get draft => widget.draft;
+  DraftSession get draft => widget.draft;
+  StreamSubscription<void>? _changes;
+  bool _finishing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes = widget.changes?.listen((_) {
+      if (!mounted) return;
+      setState(() {});
+      _save();
+      if (draft.isFinished) _finish();
+    });
+    // Si rientra in un draft online che nel frattempo e' finito.
+    if (draft.isFinished) WidgetsBinding.instance.addPostFrameCallback((_) => _finish());
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    super.dispose();
+  }
 
   /// Ultimo giro di cui e' stata mostrata l'apertura della bustina.
   int _openedRound = -1;
@@ -54,10 +94,12 @@ class _DraftScreenState extends State<DraftScreen> {
     if (pack == null) return;
     final index = pack.cards.indexOf(card);
     if (index < 0) return;
+    late DraftPick picked;
     setState(() {
-      draft.pick(index);
+      picked = draft.pick(index);
       _lastPick = card.card.name;
     });
+    widget.onPicked?.call(picked, index);
     _save();
     if (draft.isFinished) _finish();
   }
@@ -76,6 +118,8 @@ class _DraftScreenState extends State<DraftScreen> {
   }
 
   void _finish() {
+    if (_finishing || !mounted) return;
+    _finishing = true;
     final saved = widget.saved ??
         SavedDraft(
           id: 'temp',
@@ -102,9 +146,10 @@ class _DraftScreenState extends State<DraftScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Abbandonare il draft?'),
-        content: Text(widget.store != null
-            ? 'Il draft resta salvato: puoi riprenderlo dalla pagina dell\'espansione.'
-            : 'Le carte scelte finora andranno perse.'),
+        content: Text(widget.exitMessage ??
+            (widget.store != null
+                ? 'Il draft resta salvato: puoi riprenderlo dalla pagina dell\'espansione.'
+                : 'Le carte scelte finora andranno perse.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continua')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Esci')),
@@ -176,11 +221,12 @@ class _DraftScreenState extends State<DraftScreen> {
   Widget _buildPicking() {
     final pack = draft.currentPack;
     if (pack == null) {
-      // Non dovrebbe succedere con i bot (scelgono subito), ma con giocatori
-      // in rete si aspetta la bustina dal vicino.
-      return const Center(
-        key: ValueKey('waiting'),
-        child: Text('In attesa della prossima bustina...'),
+      // Con i bot non succede (scelgono subito); con gli amici in rete si
+      // aspetta la bustina dal vicino.
+      return KeyedSubtree(
+        key: const ValueKey('waiting'),
+        child: widget.waitingBuilder?.call(context) ??
+            const Center(child: Text('In attesa della prossima bustina...')),
       );
     }
     final waiting = draft.waitingPacks;

@@ -1,0 +1,42 @@
+rules_version = '2';
+
+// Regole del database Firestore per il draft online di Magic Draft.
+// Vanno incollate nella console Firebase: Firestore Database > Regole > Pubblica.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function room(code) {
+      return get(/databases/$(database)/documents/rooms/$(code)).data;
+    }
+
+    // Una stanza: la crea e la modifica solo chi la ospita.
+    match /rooms/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.hostUid == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      // Giocatori nella sala d'attesa: ognuno scrive solo il proprio nome.
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && (request.auth.uid == uid || room(code).hostUid == request.auth.uid);
+      }
+
+      // Bustine generate da chi ospita all'inizio del draft.
+      match /packs/{seat} {
+        allow read: if signedIn();
+        allow create: if signedIn() && room(code).hostUid == request.auth.uid;
+      }
+
+      // Scelte: ognuno puo' scrivere solo quelle del proprio posto, e non si cambiano.
+      match /picks/{pickId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.seat is int
+          && room(code).seats[request.resource.data.seat] == request.auth.uid;
+      }
+    }
+  }
+}
