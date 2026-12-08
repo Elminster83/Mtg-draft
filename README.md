@@ -2,7 +2,16 @@
 
 App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gathering con gli amici.
 
-**Stato attuale (passo 1):** si sceglie l'espansione, si generano bustine virtuali con la composizione reale delle Play Booster, si apre la bustina con l'animazione di strappo e si scorrono le carte. Il draft tra giocatori, gli inviti e il multiplayer arriveranno nei prossimi passi.
+**Stato attuale (passo 2):** si sceglie l'espansione, si generano bustine virtuali con la composizione reale delle Play Booster, si apre la bustina con l'animazione di strappo e si scorrono le carte. Si puo' fare un **booster draft contro giocatori simulati (bot)** da 4 a 8 posti e alla fine costruire un mazzo da 40 carte. Gli inviti e il multiplayer tra amici arriveranno nei prossimi passi.
+
+### Booster draft contro i bot
+
+1. Nella pagina dell'espansione tocca "Booster draft contro i bot" e scegli quanti giocatori al tavolo (tu + i bot).
+2. A ogni giro strappi la bustina, scorri le carte e tocchi "Scegli questa carta". Il resto passa al vicino: bustina 1 a sinistra, 2 a destra, 3 a sinistra.
+3. Il pulsante in alto a destra mostra le carte scelte finora.
+4. Alla fine si apre la costruzione del mazzo: l'app propone un mazzo da 23 carte + 17 terre nei tuoi due colori principali. Tocca una carta per spostarla tra mazzo e panchina, regola le terre base con + e -, e copia la lista con l'icona in alto.
+
+I bot scelgono per rarita' (mitica > rara > non comune > comune) e, dopo le prime 4 scelte, preferiscono i loro due colori principali, con un po' di casualita'.
 
 Espansioni disponibili: **Reality Fracture** (codice `FRA`).
 
@@ -48,6 +57,12 @@ lib/
     booster/
       card_pool.dart          # divide le carte scaricate in gruppi (comuni, rare, varianti...)
       booster_generator.dart  # genera le bustine seguendo gli slot del set
+    draft/
+      draft_rules.dart        # passaggio sinistra/destra/sinistra
+      draft_engine.dart       # stato del draft: code di bustine per posto, scelte, giri
+      bot_drafter.dart        # giocatore simulato
+      local_draft.dart        # tu + bot in locale; bustine generate da un seed
+      deck.dart               # mazzo da 40 carte, terre base suggerite
   data/
     scryfall/                 # client API Scryfall (tutte le pagine, User-Agent, pause tra richieste)
     cache/                    # salvataggio su disco in JSON, un file per set
@@ -56,7 +71,7 @@ lib/
     home/                     # scelta espansione, download dati, apertura bustine
     pack_opening/             # animazione di strappo + carosello delle carte
     update/                   # controllo aggiornamenti su GitHub Releases
-    draft/                    # regole draft (passaggio sinistra/destra/sinistra) - base per il passo 2
+    draft/                    # schermate del draft: impostazioni, scelta carte, costruzione mazzo
 assets/sets/fra.json          # composizione bustine di Reality Fracture
 ```
 
@@ -93,8 +108,10 @@ Fonti: [Collecting Reality Fracture](https://magic.wizards.com/en/news/feature/c
 
 ## Prossimi passi
 
-1. Draft locale: scegli una carta, passa il resto (sinistra, destra, sinistra) con giocatori simulati.
+1. ~~Draft locale contro i bot~~ (fatto).
 2. Multiplayer con inviti tra amici (stesso seed per generare le stesse bustine su tutti i telefoni).
-3. Costruzione del mazzo e altre espansioni.
+3. Altre espansioni.
+
+Per il multiplayer il motore del draft (`DraftEngine`) non sa chi siede ai posti: riceve "il posto N sceglie la carta K" e passa le bustine. Bastera' sostituire i bot con giocatori remoti che inviano le loro scelte; con lo stesso seed tutti i telefoni generano le stesse bustine.
 
 Dati e immagini delle carte: [Scryfall](https://scryfall.com). La foto della bustina e' l'immagine ufficiale del prodotto pubblicata da Wizards of the Coast sul sito WPN: l'app la scarica al momento, non e' inclusa nel repository. Magic: The Gathering e' un marchio di Wizards of the Coast. App non ufficiale, per uso privato.

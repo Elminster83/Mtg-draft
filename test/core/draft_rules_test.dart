@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mtg_draft/features/draft/draft_rules.dart';
+import 'package:mtg_draft/core/draft/draft_rules.dart';
 
 void main() {
   test('sinistra, destra, sinistra', () {
