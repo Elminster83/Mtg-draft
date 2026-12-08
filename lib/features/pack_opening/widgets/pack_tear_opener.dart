@@ -59,9 +59,13 @@ class _PackTearOpenerState extends State<PackTearOpener>
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      final w = min(constraints.maxWidth * 0.72, 320.0);
-      final h = min(w * 1.6, constraints.maxHeight * 0.8);
-      final tearY = h * 0.14;
+      // Il riquadro ha le stesse proporzioni della foto della bustina, cosi'
+      // l'immagine lo riempie tutto e le carte restano nascoste dietro.
+      final aspect = widget.set.packAspectRatio;
+      final h = min(min(constraints.maxWidth * 0.8, 340.0) / aspect,
+          constraints.maxHeight * 0.85);
+      final w = h * aspect;
+      final tearY = h * 0.11;
       final tearLine = _jaggedLine(w, tearY, widget.set.code.hashCode);
       final firstCard = widget.pack.cards.first;
 
@@ -89,13 +93,18 @@ class _PackTearOpenerState extends State<PackTearOpener>
                   clipBehavior: Clip.none,
                   children: [
                     // Le carte dentro la bustina, che salgono.
+                    // Piu' strette della bustina e invisibili finche' non si
+                    // strappa: non devono mai spuntare dai bordi.
                     Positioned(
-                      left: w * 0.06,
-                      width: w * 0.88,
-                      top: h * 0.12 - rise * h * 0.45 + drop * h * 0.35,
-                      child: Transform.scale(
-                        scale: 1 + drop * 0.15,
-                        child: _CardStack(card: CardImage(card: firstCard.card)),
+                      left: w * 0.11,
+                      width: w * 0.78,
+                      top: h * 0.16 - rise * h * 0.45 + drop * h * 0.35,
+                      child: Opacity(
+                        opacity: t == 0 ? 0 : 1,
+                        child: Transform.scale(
+                          scale: 1 + drop * 0.15,
+                          child: _CardStack(card: CardImage(card: firstCard.card)),
+                        ),
                       ),
                     ),
                     // Corpo della bustina (sotto lo strappo).

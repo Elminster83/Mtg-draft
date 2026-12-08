@@ -49,6 +49,12 @@ void main() {
     expect(find.text('Bustina 1 di 2'), findsOneWidget);
     expect(find.textContaining('Scorri il dito'), findsOneWidget);
 
+    // Prima dello strappo le carte sono nascoste dietro la bustina.
+    final firstName = find.text(packs[0].cards.first.card.name);
+    final hidden = tester.widget<Opacity>(
+        find.ancestor(of: firstName.first, matching: find.byType(Opacity)).first);
+    expect(hidden.opacity, 0);
+
     // Strappo con un trascinamento orizzontale.
     await tester.drag(find.byType(GestureDetector).first, const Offset(300, 0));
     await tester.pump();

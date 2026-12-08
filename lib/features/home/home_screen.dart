@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/sets/set_definition.dart';
@@ -48,26 +49,31 @@ class _HomeScreenState extends State<HomeScreen> {
               for (final set in sets)
                 Card(
                   clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(12),
-                    leading: Container(
-                      width: 44,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(set.primaryColor), Color(set.secondaryColor)],
-                        ),
-                      ),
-                    ),
-                    title: Text(set.name),
-                    subtitle: Text('${set.code.toUpperCase()} · uscita ${set.releaseDate}'),
-                    trailing: const Icon(Icons.chevron_right),
+                  child: InkWell(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => SetScreen(set: set, repository: repository),
                     )),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          _PackThumbnail(set: set),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(set.name, style: Theme.of(context).textTheme.titleMedium),
+                                const SizedBox(height: 4),
+                                Text('${set.code.toUpperCase()} · uscita ${set.releaseDate}',
+                                    style: Theme.of(context).textTheme.bodyMedium),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -79,6 +85,41 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Miniatura della bustina: la foto ufficiale, o un riquadro nei colori del set.
+class _PackThumbnail extends StatelessWidget {
+  const _PackThumbnail({required this.set});
+
+  final SetDefinition set;
+
+  @override
+  Widget build(BuildContext context) {
+    const height = 96.0;
+    final fallback = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(set.primaryColor), Color(set.secondaryColor)],
+        ),
+      ),
+    );
+    final url = set.packImageUrl;
+    return SizedBox(
+      height: height,
+      width: height * set.packAspectRatio,
+      child: url == null
+          ? fallback
+          : CachedNetworkImage(
+              imageUrl: url,
+              fit: BoxFit.contain,
+              placeholder: (_, _) => fallback,
+              errorWidget: (_, _, _) => fallback,
+            ),
     );
   }
 }
