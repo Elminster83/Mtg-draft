@@ -38,37 +38,54 @@ class DrawnPack extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: _PackPainter(set),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-        child: Column(
-          children: [
-            const SizedBox(height: 40),
-            Text(
-              set.name.toUpperCase(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(set.accentColor),
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2,
-                shadows: const [Shadow(blurRadius: 12, color: Colors.black)],
-              ),
+      // Il contenuto e' disegnato a misura fissa e poi scalato: va bene su
+      // qualsiasi dimensione di schermo.
+      child: FittedBox(
+        child: SizedBox(
+          width: 260,
+          height: 520,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+            child: Column(
+              children: [
+                const SizedBox(height: 40),
+                Text(
+                  set.name.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(set.accentColor),
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                    shadows: const [
+                      Shadow(blurRadius: 12, color: Colors.black),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Icon(
+                  Icons.auto_awesome,
+                  size: 72,
+                  color: Color(set.accentColor),
+                ),
+                const Spacer(),
+                const Text(
+                  'PLAY BOOSTER',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '14 carte Magic',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
+                ),
+                const SizedBox(height: 24),
+              ],
             ),
-            const Spacer(),
-            Icon(Icons.auto_awesome, size: 72, color: Color(set.accentColor)),
-            const Spacer(),
-            const Text(
-              'PLAY BOOSTER',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 4),
-            ),
-            const SizedBox(height: 4),
-            Text('14 carte Magic',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
-            const SizedBox(height: 24),
-          ],
+          ),
         ),
       ),
     );
@@ -86,9 +103,16 @@ class _PackPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(set.primaryColor), Color(set.secondaryColor), Color(set.primaryColor)],
+        colors: [
+          Color(set.primaryColor),
+          Color(set.secondaryColor),
+          Color(set.primaryColor),
+        ],
       ).createShader(rect);
-    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)), body);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      body,
+    );
 
     // "Frattura": linee luminose che attraversano la bustina.
     final rnd = Random(set.code.hashCode);
@@ -97,10 +121,13 @@ class _PackPainter extends CustomPainter {
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     for (var i = 0; i < 6; i++) {
-      final path = Path()..moveTo(rnd.nextDouble() * size.width, size.height * 0.2);
+      final path = Path()
+        ..moveTo(rnd.nextDouble() * size.width, size.height * 0.2);
       for (var j = 0; j < 6; j++) {
-        path.lineTo(rnd.nextDouble() * size.width,
-            size.height * (0.2 + 0.13 * (j + 1)));
+        path.lineTo(
+          rnd.nextDouble() * size.width,
+          size.height * (0.2 + 0.13 * (j + 1)),
+        );
       }
       canvas.drawPath(path, crack);
     }

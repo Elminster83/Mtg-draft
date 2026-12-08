@@ -4,6 +4,7 @@
   "releaseDate": "2026-10-02",
   "packArt": {
     "imageUrl": "https://images.ctfassets.net/0piqveu8x9oj/6FsbcxhS83nlO0BAIALvaH/b72cc607322239695041aa752f97d33e/MTGFRA_EN_Play_Bstr_01_01.png?w=900",
+    "aspectRatio": 0.5,
     "primaryColor": "#3B1F6B", "secondaryColor": "#0E8FA8", "accentColor": "#F2C14E" },
   "sources": {
     "main": "e:fra",
