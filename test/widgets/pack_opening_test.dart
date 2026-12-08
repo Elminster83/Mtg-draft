@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:mtg_draft/core/booster/booster_generator.dart';
 import 'package:mtg_draft/core/booster/card_pool.dart';
 import 'package:mtg_draft/core/models/booster_pack.dart';
 import 'package:mtg_draft/core/models/mtg_card.dart';
+import 'package:mtg_draft/core/sets/set_definition.dart';
 import 'package:mtg_draft/features/pack_opening/pack_opening_screen.dart';
 
 import '../helpers/fake_set.dart';
@@ -33,7 +36,10 @@ BoosterPack _offline(BoosterPack p) => BoosterPack(
 
 void main() {
   testWidgets('si strappa la bustina e si scorrono le carte', (tester) async {
-    final def = loadFra();
+    // Senza foto della bustina: nei test non si va in rete.
+    final json = jsonDecode(File('assets/sets/fra.json').readAsStringSync()) as Map<String, dynamic>;
+    (json['packArt'] as Map<String, dynamic>).remove('imageUrl');
+    final def = SetDefinition.fromJson(json);
     final packs = BoosterGenerator(CardPool(def, fakeFraCards(def)), random: Random(1))
         .generateMany(2)
         .map(_offline)

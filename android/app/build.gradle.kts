@@ -29,11 +29,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // Chiave di firma fissa: Android installa un aggiornamento sopra l'app
+    // esistente solo se e' firmato con la stessa chiave. Su GitHub Actions la
+    // chiave arriva dai secret (vedi README); in locale, se mancano le variabili,
+    // si usa la chiave di debug.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null && file(keystorePath).exists()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }

@@ -1,14 +1,36 @@
 import 'dart:math';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/sets/set_definition.dart';
 
-/// La grafica della bustina chiusa, disegnata in codice (niente immagini
-/// protette da copyright): gradiente nei colori del set, bordi seghettati
-/// e nome dell'espansione.
+/// La bustina chiusa: la foto ufficiale del prodotto se il set ne ha una
+/// (scaricata da internet e salvata in cache), altrimenti una bustina
+/// disegnata nei colori del set.
 class PackArt extends StatelessWidget {
   const PackArt({super.key, required this.set});
+
+  final SetDefinition set;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = set.packImageUrl;
+    if (url == null) return DrawnPack(set: set);
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.contain,
+      fadeInDuration: Duration.zero,
+      placeholder: (_, _) => DrawnPack(set: set),
+      errorWidget: (_, _, _) => DrawnPack(set: set),
+    );
+  }
+}
+
+/// Bustina disegnata in codice: gradiente nei colori del set, bordi
+/// seghettati e nome dell'espansione.
+class DrawnPack extends StatelessWidget {
+  const DrawnPack({super.key, required this.set});
 
   final SetDefinition set;
 

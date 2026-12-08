@@ -45,6 +45,7 @@ class CardRepository {
   Future<void> prefetchImages(CardPool pool,
       {void Function(int done, int total)? onProgress}) async {
     final urls = <String>{
+      if (pool.definition.packImageUrl != null) pool.definition.packImageUrl!,
       for (final cards in pool.poolSizes.keys.map(pool.raw))
         for (final c in cards)
           if (c.imageNormal != null) c.imageNormal!,

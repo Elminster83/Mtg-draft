@@ -140,6 +140,7 @@ class SetDefinition {
     this.primaryColor = 0xFF333333,
     this.secondaryColor = 0xFF777777,
     this.accentColor = 0xFFFFD700,
+    this.packImageUrl,
   });
 
   final String code;
@@ -157,6 +158,10 @@ class SetDefinition {
   final int primaryColor;
   final int secondaryColor;
   final int accentColor;
+
+  /// Foto ufficiale della bustina (scaricata e messa in cache, non inclusa
+  /// nell'app). Se manca o non si carica, la bustina viene disegnata.
+  final String? packImageUrl;
 
   Set<String> get echoedPairNames =>
       {for (final pairs in echoedPairs.values) for (final p in pairs) ...p};
@@ -191,6 +196,7 @@ class SetDefinition {
       primaryColor: _color(art['primaryColor'] as String?, 0xFF333333),
       secondaryColor: _color(art['secondaryColor'] as String?, 0xFF777777),
       accentColor: _color(art['accentColor'] as String?, 0xFFFFD700),
+      packImageUrl: art['imageUrl'] as String?,
     );
   }
 

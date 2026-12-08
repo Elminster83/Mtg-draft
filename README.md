@@ -8,10 +8,24 @@ Espansioni disponibili: **Reality Fracture** (codice `FRA`).
 
 ## Installare l'app sul telefono (senza programmare)
 
-1. Su GitHub apri la scheda **Actions** del repository e scegli l'ultima esecuzione verde di "Test e APK Android".
-2. In fondo alla pagina scarica l'artefatto **magic-draft-apk** (un file zip), estrai `app-debug.apk`.
-3. Copia l'APK sul telefono Android e aprilo. Android chiedera' di consentire l'installazione da "origini sconosciute".
-4. Al primo avvio serve internet: l'app scarica i dati delle carte da [Scryfall](https://scryfall.com). Poi funzionano anche offline. Con il pulsante "Scarica le immagini per giocare offline" si salvano anche tutte le immagini.
+1. Apri la pagina [Releases](https://github.com/Elminster83/Mtg-draft/releases) e scarica `magic-draft.apk` dall'ultima versione.
+2. Apri il file sul telefono Android. Android chiedera' di consentire l'installazione da "origini sconosciute".
+3. Al primo avvio serve internet: l'app scarica i dati delle carte da [Scryfall](https://scryfall.com). Poi funziona anche offline. Con il pulsante "Scarica le immagini per giocare offline" si salvano anche tutte le immagini.
+
+### Aggiornamenti
+
+Ogni volta che una modifica entra nel ramo `main`, GitHub compila l'app, aumenta il numero di versione e pubblica una nuova Release. All'avvio l'app controlla le Release: se c'e' una versione nuova mostra "Aggiornamento disponibile", si tocca "Scarica", si apre il file e si conferma "Aggiorna". Non serve disinstallare e le carte salvate restano.
+
+Perche' funzioni, tutte le versioni devono essere firmate con la stessa chiave. La chiave sta nei secret del repository (Settings > Secrets and variables > Actions):
+
+| Secret | Contenuto |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | il file `.jks` codificato in base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | password del keystore |
+| `ANDROID_KEY_ALIAS` | alias della chiave |
+| `ANDROID_KEY_PASSWORD` | password della chiave |
+
+Senza i secret la build funziona lo stesso ma usa una chiave di debug diversa ogni volta (non aggiornabile) e non pubblica Release. Conserva una copia del file `.jks`: se si perde, l'unico modo per installare le versioni future e' disinstallare l'app.
 
 ## Compilare in locale
 
@@ -21,7 +35,7 @@ Serve [Flutter](https://docs.flutter.dev/get-started/install) (stable, Dart 3.14
 flutter pub get
 flutter test               # test automatici
 flutter run                # avvia su un telefono collegato o un emulatore
-flutter build apk --release   # APK in build/app/outputs/flutter-apk/
+flutter build apk --release   # APK in build/app/outputs/flutter-apk/ (firma di debug se mancano le variabili ANDROID_KEYSTORE_*)
 ```
 
 ## Come funziona
@@ -41,6 +55,7 @@ lib/
   features/
     home/                     # scelta espansione, download dati, apertura bustine
     pack_opening/             # animazione di strappo + carosello delle carte
+    update/                   # controllo aggiornamenti su GitHub Releases
     draft/                    # regole draft (passaggio sinistra/destra/sinistra) - base per il passo 2
 assets/sets/fra.json          # composizione bustine di Reality Fracture
 ```
@@ -82,4 +97,4 @@ Fonti: [Collecting Reality Fracture](https://magic.wizards.com/en/news/feature/c
 2. Multiplayer con inviti tra amici (stesso seed per generare le stesse bustine su tutti i telefoni).
 3. Costruzione del mazzo e altre espansioni.
 
-Dati e immagini delle carte: [Scryfall](https://scryfall.com). Magic: The Gathering e' un marchio di Wizards of the Coast. App non ufficiale, per uso privato.
+Dati e immagini delle carte: [Scryfall](https://scryfall.com). La foto della bustina e' l'immagine ufficiale del prodotto pubblicata da Wizards of the Coast sul sito WPN: l'app la scarica al momento, non e' inclusa nel repository. Magic: The Gathering e' un marchio di Wizards of the Coast. App non ufficiale, per uso privato.
