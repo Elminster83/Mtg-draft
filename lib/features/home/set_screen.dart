@@ -4,7 +4,8 @@ import '../../core/booster/booster_generator.dart';
 import '../../core/booster/card_pool.dart';
 import '../../core/sets/set_definition.dart';
 import '../../data/card_repository.dart';
-import '../draft/draft_rules.dart';
+import '../../core/draft/draft_rules.dart';
+import '../draft/draft_setup_screen.dart';
 import '../pack_opening/pack_opening_screen.dart';
 
 /// Dettaglio di un'espansione: download dei dati e apertura bustine.
@@ -125,9 +126,19 @@ class _SetScreenState extends State<SetScreen> {
               label: const Text('Apri 6 bustine (prova sealed)'),
             ),
             const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => DraftSetupScreen(set: widget.set, pool: pool),
+                      )),
+              icon: const Icon(Icons.groups),
+              label: const Text('Booster draft contro i bot'),
+            ),
+            const SizedBox(height: 8),
             const OutlinedButton(
               onPressed: null,
-              child: Text('Booster draft con gli amici (in arrivo)'),
+              child: Text('Draft con gli amici (in arrivo)'),
             ),
             const SizedBox(height: 8),
             TextButton.icon(

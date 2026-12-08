@@ -90,6 +90,30 @@ class MtgCard {
   bool get isBasicLand => typeLine.contains('Basic') && isLand;
   bool get isBorderless => borderColor == 'borderless';
 
+  bool get isCreature => typeLine.contains('Creature');
+
+  /// Colori della carta ricavati dal costo di mana ("W", "U", "B", "R", "G").
+  /// Le carte incolori (artefatti, terre) restituiscono un insieme vuoto.
+  Set<String> get colors => {
+        for (final c in const ['W', 'U', 'B', 'R', 'G'])
+          if (manaCost.contains(RegExp('\\{[^}]*$c[^}]*\\}'))) c,
+      };
+
+  /// Valore di mana (costo convertito) ricavato dal costo di mana.
+  int get manaValue {
+    var total = 0;
+    for (final m in RegExp(r'\{([^}]*)\}').allMatches(manaCost)) {
+      final symbol = m.group(1)!;
+      final n = int.tryParse(symbol);
+      if (n != null) {
+        total += n;
+      } else if (symbol != 'X' && symbol != 'Y' && symbol != 'Z') {
+        total += 1;
+      }
+    }
+    return total;
+  }
+
   /// Parte numerica del numero da collezione ("123a" -> 123).
   int get collectorNumberValue {
     final match = RegExp(r'\d+').firstMatch(collectorNumber);

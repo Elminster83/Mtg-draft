@@ -58,6 +58,46 @@ class _TextCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      // Nelle griglie le carte sono piccole: solo nome e costo.
+      if (c.maxWidth < 150) return _compact();
+      return _full();
+    });
+  }
+
+  Widget _compact() {
+    final color = rarityColor(card.rarity);
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [const Color(0xFF2A2633), color.withValues(alpha: 0.6)],
+        ),
+        border: Border.all(color: Colors.black, width: 3),
+      ),
+      padding: const EdgeInsets.all(4),
+      child: ClipRect(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(card.name,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10)),
+            if (card.manaCost.isNotEmpty)
+              Text(card.manaCost,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 9)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _full() {
     final color = rarityColor(card.rarity);
     return Container(
       decoration: BoxDecoration(
