@@ -1,0 +1,140 @@
+{
+  "code": "fra",
+  "name": "Reality Fracture",
+  "releaseDate": "2026-10-02",
+  "packArt": { "primaryColor": "#3B1F6B", "secondaryColor": "#0E8FA8", "accentColor": "#F2C14E" },
+  "sources": {
+    "main": "e:fra",
+    "specialGuests": "e:spg date=2026-10-02",
+    "tokens": "e:tfra"
+  },
+  "notes": [
+    "Composizione dalla pagina ufficiale 'Collecting Reality Fracture' (magic.wizards.com) e dalla fact sheet di MTG Scribe (8 settembre 2026).",
+    "I trattamenti speciali (shattered mirror, sculptor's stronghold, braintwister, portal view) sono raggruppati: vengono estratte le stampe alternative 'da bustina' di quella rarita' secondo Scryfall."
+  ],
+  "echoedPairs": {
+    "uncommon": [
+      ["Arni, Renowned Champion", "Arni, Humble Scribe"],
+      ["Danitha, Sword of Hope", "Danitha, Spear of Agony"],
+      ["Edgar, Moonlit Sovereign", "Edgar, Ancient Bloodlord"],
+      ["Fblthp, Knows the Way", "Fblthp, Impossibly Lost"],
+      ["Gallia, the Merrymaker", "Gallia, Tragic Host"],
+      ["Thalia, the Survivor", "Geist of Saint Thalia"],
+      ["Ghalta the Unstoppable", "Ghalta the Immovable"],
+      ["Hapatra, the Desert Frost", "Hapatra, the Desert Fang"],
+      ["Jiang Yanggu, Never Alone", "Jiang Yanggu, Alone"],
+      ["Kiora of Salt and Sand", "Kiora of Fire and Ashes"],
+      ["Koth of the Homestead", "Koth, the Geomancer"],
+      ["Loot, the Nexus", "Loot, the Anomaly"],
+      ["Mabel, Valley Hero", "Mabel, Bitter Recluse"],
+      ["Marwyn, the Preserver", "Marwyn, the Clearcutter"],
+      ["Pia, Aether Ascetic", "Pia, Determined Rebuilder"],
+      ["Proft, Consulting Detective", "Proft, Sinister Mastermind"],
+      ["Massacre Girl, Most Wanted", "Rescue Girl, First Responder"],
+      ["Ruric Thar, Magecrusher", "Ruric Thar, Biomagus"],
+      ["Saheeli, Jewel of Avishkar", "Saheeli, Consul of Oversight"],
+      ["Tetsuko Umezawa, Fugitive", "Tetsuko Umezawa, Pursuer"],
+      ["Teyo, Lightshield Expert", "Teyo, Diamondblade Mage"],
+      ["Tinybones, Pocket Nuisance", "Titanbones, Towering Heart"],
+      ["Tomik, Orzhov Lawmage", "Tomik, Izzet Sparkmage"],
+      ["Traxos, Academy Guardian", "Traxos, Scourge Eternal"],
+      ["Way of the Pyromancer", "Way of the Cryomancer"],
+      ["Way of the Wildspeaker", "Way of the Deathbringer"],
+      ["Way of the Necromancer", "Way of the Healer"],
+      ["Way of the Mentor", "Way of the Warlord"],
+      ["Way of the Mind Sculptor", "Way of the Paradox"],
+      ["Winter, Team Player", "Winter, Tormented Loner"],
+      ["Yargle, Goliath of Otaria", "Yargle, Glutton of Urborg"],
+      ["Yoshimaru, Scrappy Stray", "Yoshimaru, Beloved Companion"],
+      ["Yuriko, Blade of the Mighty", "Yuriko, Hope from the Shadows"]
+    ],
+    "rare": [
+      ["Gideon the Oathless", "Gideon's Memorial"],
+      ["Karn, Gilded Guardian", "Karn, Argent Defender"],
+      ["Liliana the Faultless", "Liliana the Repentant"],
+      ["Lyra, Archangel of Dawn", "Lyra, Tolarian Archangel"],
+      ["Samut, Hazoret's Champion", "Samut, Tyrant of Naktamun"],
+      ["Tam, the Possibility", "Jace, Reality Sculptor"],
+      ["Vraska, the Cutting Glare", "Vraska, Soul of Stone"]
+    ],
+    "mythic": [
+      ["Ajani Resolute", "Ajani Unrelenting"],
+      ["Chandra, Torch of Defiance", "Chandra, Chill of Compliance"],
+      ["Garruk, Veiled Butcher", "Garruk, Curse Breaker"]
+    ]
+  },
+  "pools": {
+    "common":            { "source": "main", "rarities": ["common"], "print": "main", "echoedPair": false, "land": false, "fallback": null },
+    "uncommon":          { "source": "main", "rarities": ["uncommon"], "print": "main", "echoedPair": false, "fallback": null },
+    "rare":              { "source": "main", "rarities": ["rare"], "print": "main", "echoedPair": false, "fallback": "uncommon" },
+    "mythic":            { "source": "main", "rarities": ["mythic"], "print": "main", "echoedPair": false, "fallback": "rare" },
+    "specialGuest":      { "source": "specialGuests", "print": "any", "fallback": "common" },
+    "altUncommon":       { "source": "main", "rarities": ["uncommon"], "print": "alt", "echoedPair": false, "fallback": "uncommon" },
+    "altRare":           { "source": "main", "rarities": ["rare"], "print": "alt", "echoedPair": false, "land": false, "fallback": "rare" },
+    "altMythic":         { "source": "main", "rarities": ["mythic"], "print": "alt", "echoedPair": false, "fallback": "mythic" },
+    "portalViewLand":    { "source": "main", "rarities": ["rare"], "print": "alt", "land": true, "basic": false, "fallback": "rare" },
+    "borderlessPairUncommon": { "source": "main", "rarities": ["uncommon"], "print": "borderless", "echoedPair": true, "fallback": "uncommon" },
+    "borderlessPairRare":     { "source": "main", "rarities": ["rare"], "print": "borderless", "echoedPair": true, "fallback": "rare" },
+    "borderlessPairMythic":   { "source": "main", "rarities": ["mythic"], "print": "borderless", "echoedPair": true, "fallback": "mythic" },
+    "defaultBasic":      { "source": "main", "print": "any", "land": true, "basic": true, "fullArt": false, "fallback": null },
+    "towerBasic":        { "source": "main", "print": "any", "land": true, "basic": true, "fullArt": true, "fallback": "defaultBasic" },
+    "commonDual":        { "source": "main", "rarities": ["common"], "print": "main", "land": true, "basic": false, "fallback": "defaultBasic" },
+    "anyUncommon":       { "source": "main", "rarities": ["uncommon"], "print": "main", "fallback": "uncommon" },
+    "anyRare":           { "source": "main", "rarities": ["rare"], "print": "main", "fallback": "rare" },
+    "anyMythic":         { "source": "main", "rarities": ["mythic"], "print": "main", "fallback": "mythic" },
+    "token":             { "source": "tokens", "print": "any", "fallback": null }
+  },
+  "slots": [
+    { "label": "Comune", "count": 5, "outcomes": [ { "pool": "common", "weight": 100 } ] },
+    { "label": "Comune / Special Guest", "outcomes": [
+      { "pool": "common", "weight": 98.18 },
+      { "pool": "specialGuest", "weight": 1.82 }
+    ] },
+    { "label": "Non comune", "outcomes": [
+      { "pool": "uncommon", "weight": 96.2 },
+      { "pool": "altUncommon", "weight": 3.8 }
+    ] },
+    { "label": "Comune o non comune", "outcomes": [
+      { "pool": "common", "weight": 23 },
+      { "pool": "uncommon", "weight": 74 },
+      { "pool": "altUncommon", "weight": 3 }
+    ] },
+    { "label": "Echoed Pairs", "type": "echoedPairs", "count": 3, "outcomes": [
+      { "pool": "pair:uncommon", "weight": 88.9 },
+      { "pool": "pair:rare", "weight": 6.7 },
+      { "pool": "pair:mythic", "weight": 1.4 },
+      { "pool": "borderlessPairUncommon", "weight": 1.7 },
+      { "pool": "borderlessPairRare", "weight": 0.5 },
+      { "pool": "borderlessPairMythic", "weight": 0.3 }
+    ] },
+    { "label": "Rara / Mitica", "outcomes": [
+      { "pool": "rare", "weight": 74.4 },
+      { "pool": "mythic", "weight": 14.8 },
+      { "pool": "altRare", "weight": 7.9 },
+      { "pool": "altMythic", "weight": 1.9 },
+      { "pool": "portalViewLand", "weight": 1.0 }
+    ] },
+    { "label": "Foil", "foil": true, "outcomes": [
+      { "pool": "common", "weight": 49.5 },
+      { "pool": "anyUncommon", "weight": 40.5 },
+      { "pool": "anyRare", "weight": 6.0 },
+      { "pool": "anyMythic", "weight": 1.2 },
+      { "pool": "borderlessPairUncommon", "weight": 0.4 },
+      { "pool": "borderlessPairRare", "weight": 0.1 },
+      { "pool": "borderlessPairMythic", "weight": 0.05 },
+      { "pool": "altUncommon", "weight": 0.5 },
+      { "pool": "altRare", "weight": 0.6 },
+      { "pool": "altMythic", "weight": 0.15 },
+      { "pool": "portalViewLand", "weight": 1.0 }
+    ] },
+    { "label": "Terra", "outcomes": [
+      { "pool": "defaultBasic", "weight": 14.6 },
+      { "pool": "defaultBasic", "weight": 3.6, "foil": true },
+      { "pool": "towerBasic", "weight": 21.8 },
+      { "pool": "towerBasic", "weight": 5.5, "foil": true },
+      { "pool": "commonDual", "weight": 43.6 },
+      { "pool": "commonDual", "weight": 10.9, "foil": true }
+    ] },
+    { "label": "Token", "token": true, "optional": true, "outcomes": [ { "pool": "token", "weight": 100 } ] }
+  ]
+}
