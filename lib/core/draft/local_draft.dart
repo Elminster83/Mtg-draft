@@ -48,9 +48,25 @@ class LocalDraft {
   factory LocalDraft.fromPool(CardPool pool, DraftConfig config) =>
       LocalDraft(packsBySeat: generateDraftPacks(pool, config), seed: config.seed);
 
+  /// Riprende un draft interrotto: rigenera le bustine con lo stesso seed e
+  /// ripete le scelte del giocatore. I bot rifanno le stesse scelte.
+  /// Lancia un errore se le carte del set sono cambiate e le scelte non
+  /// sono piu' valide.
+  factory LocalDraft.replay(CardPool pool, DraftConfig config, List<int> picks) {
+    final draft = LocalDraft.fromPool(pool, config);
+    for (final i in picks) {
+      draft.pick(i);
+    }
+    return draft;
+  }
+
   final DraftEngine engine;
   final int humanSeat;
   late final Map<int, BotDrafter> bots;
+
+  /// Indici scelti dal giocatore, in ordine: bastano (con il seed) per
+  /// salvare e riprendere il draft.
+  final List<int> humanPicks = [];
 
   int get players => engine.players;
   int get round => engine.round;
@@ -79,6 +95,7 @@ class LocalDraft {
   /// scelgono finche' non devono aspettare.
   DraftPick pick(int index) {
     final result = engine.pick(humanSeat, index);
+    humanPicks.add(index);
     _runBots();
     return result;
   }

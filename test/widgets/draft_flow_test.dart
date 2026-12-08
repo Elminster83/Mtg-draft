@@ -73,7 +73,7 @@ void main() {
     // Fine draft: si passa alla costruzione del mazzo.
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(DeckBuilderScreen), findsOneWidget);
-    expect(find.text('Draft finito! Hai ${perPack * 3} carte.'), findsOneWidget);
+    expect(find.text('Hai ${perPack * 3} carte dal draft. Il mazzo si salva da solo.'), findsOneWidget);
     expect(find.text('Mazzo 40 / 40'), findsOneWidget);
     expect(draft.humanPool, hasLength(perPack * 3));
     await tester.pump(const Duration(seconds: 3));

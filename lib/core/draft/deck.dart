@@ -1,4 +1,5 @@
 import '../models/booster_pack.dart';
+import '../models/mtg_card.dart';
 import 'bot_drafter.dart';
 
 /// Terre base disponibili senza limiti nel limited.
@@ -9,6 +10,18 @@ const basicLandNames = {
   'R': 'Mountain',
   'G': 'Forest',
 };
+
+/// Una stampa per ogni terra base, presa dalle carte del set.
+Map<String, MtgCard> basicPrintsFrom(Iterable<MtgCard> cards) {
+  final result = <String, MtgCard>{};
+  for (final c in cards) {
+    if (!c.isBasicLand || c.fullArt) continue;
+    for (final e in basicLandNames.entries) {
+      if (c.name == e.value) result.putIfAbsent(e.key, () => c);
+    }
+  }
+  return result;
+}
 
 /// Mazzo limited costruito con le carte del draft piu' terre base.
 class LimitedDeck {
@@ -99,6 +112,24 @@ class LimitedDeck {
     deck.suggestBasics();
     return deck;
   }
+
+  /// Tutte le carte del mazzo (terre base comprese), per la prova del mazzo.
+  /// [basicPrints] da' la stampa da usare per ogni terra base; se manca si
+  /// crea una carta solo testo.
+  List<MtgCard> allCards([Map<String, MtgCard> basicPrints = const {}]) => [
+        for (final pc in mainCards) pc.card,
+        for (final e in basics.entries)
+          for (var i = 0; i < e.value; i++)
+            basicPrints[e.key] ??
+                MtgCard(
+                  id: 'basic-${e.key}',
+                  name: basicLandNames[e.key]!,
+                  setCode: '',
+                  collectorNumber: '',
+                  rarity: Rarity.common,
+                  typeLine: 'Basic Land — ${basicLandNames[e.key]}',
+                ),
+      ];
 
   /// Elenco testuale del mazzo (formato "4 Plains"), da copiare o condividere.
   String toText() {

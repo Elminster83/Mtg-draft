@@ -2,15 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/booster/card_pool.dart';
 import '../../core/draft/local_draft.dart';
+import '../../core/draft/saved_draft.dart';
 import '../../core/sets/set_definition.dart';
+import '../../data/drafts/draft_store.dart';
 import 'draft_screen.dart';
 
 /// Impostazioni prima di iniziare un booster draft contro i bot.
 class DraftSetupScreen extends StatefulWidget {
-  const DraftSetupScreen({super.key, required this.set, required this.pool});
+  const DraftSetupScreen({super.key, required this.set, required this.pool, this.store});
 
   final SetDefinition set;
   final CardPool pool;
+  final DraftStore? store;
 
   @override
   State<DraftSetupScreen> createState() => _DraftSetupScreenState();
@@ -25,8 +28,25 @@ class _DraftSetupScreenState extends State<DraftSetupScreen> {
       seed: DateTime.now().millisecondsSinceEpoch & 0x7fffffff,
     );
     final draft = LocalDraft.fromPool(widget.pool, config);
+    final now = DateTime.now();
+    final saved = SavedDraft(
+      id: '${now.millisecondsSinceEpoch}',
+      setCode: widget.set.code,
+      setName: widget.set.name,
+      createdAt: now,
+      players: config.players,
+      packsPerPlayer: config.packsPerPlayer,
+      seed: config.seed,
+    );
+    widget.store?.save(saved);
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => DraftScreen(set: widget.set, draft: draft),
+      builder: (_) => DraftScreen(
+        set: widget.set,
+        draft: draft,
+        saved: saved,
+        store: widget.store,
+        cardPool: widget.pool,
+      ),
     ));
   }
 

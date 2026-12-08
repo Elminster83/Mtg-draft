@@ -4,16 +4,22 @@ import '../../core/booster/booster_generator.dart';
 import '../../core/booster/card_pool.dart';
 import '../../core/sets/set_definition.dart';
 import '../../data/card_repository.dart';
+import '../../data/drafts/draft_store.dart';
+import '../draft/deck_builder_screen.dart';
+import '../draft/draft_screen.dart';
 import '../../core/draft/draft_rules.dart';
+import '../../core/draft/local_draft.dart';
+import '../../core/draft/saved_draft.dart';
 import '../draft/draft_setup_screen.dart';
 import '../pack_opening/pack_opening_screen.dart';
 
 /// Dettaglio di un'espansione: download dei dati e apertura bustine.
 class SetScreen extends StatefulWidget {
-  const SetScreen({super.key, required this.set, required this.repository});
+  const SetScreen({super.key, required this.set, required this.repository, this.drafts});
 
   final SetDefinition set;
   final CardRepository repository;
+  final DraftStore? drafts;
 
   @override
   State<SetScreen> createState() => _SetScreenState();
@@ -24,11 +30,70 @@ class _SetScreenState extends State<SetScreen> {
   String? _status;
   String? _error;
   bool _busy = false;
+  List<SavedDraft> _saved = const [];
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    final store = widget.drafts;
+    if (store == null) return;
+    final list = await store.list(setCode: widget.set.code);
+    if (mounted) setState(() => _saved = list);
+  }
+
+  /// Apre una schermata e, al ritorno, ricarica i draft salvati.
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    await _loadSaved();
+  }
+
+  void _openSaved(SavedDraft saved) {
+    final pool = _pool;
+    if (saved.finished) {
+      _push(DeckBuilderScreen(
+          set: widget.set, saved: saved, store: widget.drafts, cardPool: pool));
+      return;
+    }
+    if (pool == null) return;
+    try {
+      final draft = LocalDraft.replay(
+        pool,
+        DraftConfig(players: saved.players, packsPerPlayer: saved.packsPerPlayer, seed: saved.seed),
+        saved.picks,
+      );
+      _push(DraftScreen(
+          set: widget.set, draft: draft, saved: saved, store: widget.drafts, cardPool: pool));
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Impossibile riprendere questo draft: i dati delle carte sono cambiati.')));
+    }
+  }
+
+  Future<void> _deleteSaved(SavedDraft saved) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Eliminare questo draft?'),
+        content: const Text('Carte scelte e mazzo verranno cancellati.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annulla')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Elimina')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.drafts?.delete(saved.id);
+    await _loadSaved();
+  }
+
+  static String _date(DateTime d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
   }
 
   Future<void> _load({bool forceDownload = false}) async {
@@ -129,9 +194,8 @@ class _SetScreenState extends State<SetScreen> {
             FilledButton.icon(
               onPressed: _busy
                   ? null
-                  : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => DraftSetupScreen(set: widget.set, pool: pool),
-                      )),
+                  : () => _push(
+                      DraftSetupScreen(set: widget.set, pool: pool, store: widget.drafts)),
               icon: const Icon(Icons.groups),
               label: const Text('Booster draft contro i bot'),
             ),
@@ -141,6 +205,29 @@ class _SetScreenState extends State<SetScreen> {
               child: Text('Draft con gli amici (in arrivo)'),
             ),
             const SizedBox(height: 8),
+            if (_saved.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text('I tuoi draft', style: Theme.of(context).textTheme.titleMedium),
+              for (final s in _saved)
+                Card(
+                  child: ListTile(
+                    leading: Icon(s.finished ? Icons.style : Icons.hourglass_top),
+                    title: Text(s.finished
+                        ? 'Mazzo del ${_date(s.createdAt)}'
+                        : 'Draft in corso del ${_date(s.createdAt)}'),
+                    subtitle: Text(s.finished
+                        ? '${s.pool.length} carte · ${s.players} giocatori · tocca per mazzo e prova'
+                        : '${s.pool.length} carte scelte · ${s.players} giocatori · tocca per riprendere'),
+                    onTap: _busy ? null : () => _openSaved(s),
+                    trailing: IconButton(
+                      tooltip: 'Elimina',
+                      onPressed: () => _deleteSaved(s),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
             TextButton.icon(
               onPressed: _busy ? null : _prefetch,
               icon: const Icon(Icons.download_for_offline),
