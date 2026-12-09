@@ -5,6 +5,7 @@ import '../../core/sets/set_definition.dart';
 import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
+import '../pack_opening/widgets/pack_art.dart';
 import 'set_screen.dart';
 
 /// Tutte le espansioni di Magic uscite in bustine, prese da Scryfall, con
@@ -26,6 +27,8 @@ class AllSetsScreen extends StatefulWidget {
 class _AllSetsScreenState extends State<AllSetsScreen> {
   List<ScryfallSetInfo>? _sets;
   Map<String, SetDefinition> _curated = const {};
+  Map<String, String> _images = const {};
+  final Map<String, SetDefinition> _defs = {};
   String? _error;
   String _query = '';
 
@@ -40,9 +43,12 @@ class _AllSetsScreenState extends State<AllSetsScreen> {
     try {
       final curated = await SetRegistry.loadAll();
       final sets = await widget.repository.draftableSets(refresh: refresh);
+      final images = await widget.repository.packImages();
       if (!mounted) return;
       setState(() {
         _curated = {for (final s in curated) s.code: s};
+        _images = images;
+        _defs.clear();
         _sets = sets;
       });
     } catch (e) {
@@ -63,8 +69,12 @@ class _AllSetsScreenState extends State<AllSetsScreen> {
     ];
   }
 
+  SetDefinition _def(ScryfallSetInfo info) => _defs.putIfAbsent(
+      info.code,
+      () => _curated[info.code] ?? GenericSet.build(info, packImageUrl: _images[info.code]));
+
   void _open(ScryfallSetInfo info) {
-    final set = _curated[info.code] ?? GenericSet.build(info);
+    final set = _def(info);
     if (widget.pick) {
       Navigator.of(context).pop(set);
       return;
@@ -125,18 +135,17 @@ class _AllSetsScreenState extends State<AllSetsScreen> {
                                 return const Padding(
                                   padding: EdgeInsets.all(16),
                                   child: Text(
-                                    'Le espansioni con la stella hanno la bustina fedele (probabilita\' '
-                                    'ufficiali e foto). Le altre usano una bustina standard calcolata '
-                                    'dalle rarita\': per i set piu\' vecchi e\' un\'approssimazione.',
+                                    'Composizione e foto delle bustine da MTGJSON. Dove mancano, '
+                                    'l\'app usa una bustina standard con il simbolo del set.',
                                     style: TextStyle(color: Colors.grey, fontSize: 12),
                                   ),
                                 );
                               }
                               final s = sets[i];
-                              final curated = _curated.containsKey(s.code);
                               return ListTile(
-                                leading: Icon(curated ? Icons.star : Icons.collections_bookmark,
-                                    color: curated ? Colors.amber : null),
+                                key: ValueKey(s.code),
+                                minVerticalPadding: 6,
+                                leading: PackThumbnail(set: _def(s), height: 64),
                                 title: Text(s.name),
                                 subtitle: Text('${s.code.toUpperCase()} · ${s.year} · ${s.typeLabel}'),
                                 trailing: const Icon(Icons.chevron_right),

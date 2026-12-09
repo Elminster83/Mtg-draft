@@ -88,7 +88,9 @@ class GenericSet {
     ['#0F3D3D', '#3FBFAF'],
   ];
 
-  static SetDefinition build(ScryfallSetInfo info) {
+  /// [packImageUrl]: foto della bustina, se si conosce (vedi
+  /// MtgjsonRecipe.packImageUrl).
+  static SetDefinition build(ScryfallSetInfo info, {String? packImageUrl}) {
     final play = info.releasedAt.compareTo(playBoosterSince) >= 0;
     final mythic = info.releasedAt.compareTo(mythicSince) >= 0;
     final hash = info.code.codeUnits.fold<int>(7, (h, c) => (h * 31 + c) & 0xFFFFFF);
@@ -119,6 +121,9 @@ class GenericSet {
         'secondaryColor': colors[1],
         'accentColor': '#F2C14E',
         'symbolUrl': ?info.iconSvgUri,
+        'imageUrl': ?packImageUrl,
+        if (packImageUrl != null) 'aspectRatio': 0.56,
+        if (packImageUrl != null) 'fill': true,
       },
       'sources': {'main': 'e:${info.code}'},
       'notes': [

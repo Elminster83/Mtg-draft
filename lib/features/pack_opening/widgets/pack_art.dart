@@ -211,3 +211,30 @@ class _PackPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PackPainter old) => old.set != set;
 }
+
+/// Miniatura della bustina: la foto ufficiale, o un riquadro nei colori del set.
+class PackThumbnail extends StatelessWidget {
+  const PackThumbnail({super.key, required this.set, this.height = 96});
+
+  final SetDefinition set;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(set.primaryColor), Color(set.secondaryColor)],
+        ),
+      ),
+    );
+    return SizedBox(
+      height: height,
+      width: height * set.packAspectRatio,
+      child: packPhoto(set, fallback),
+    );
+  }
+}

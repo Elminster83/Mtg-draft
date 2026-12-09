@@ -62,6 +62,56 @@ class CardRepository {
     return _catalog = saved;
   }
 
+  Map<String, String>? _packImages;
+
+  File get _packImagesFile => File('${cache.directory.path}/pack_images.json');
+
+  /// Foto delle bustine di tutti i set (codice -> indirizzo), da MTGJSON.
+  /// Si salva sul telefono e si aggiorna una volta alla settimana; se non si
+  /// riesce a scaricare si usa quella salvata (o nessuna foto).
+  Future<Map<String, String>> packImages() async {
+    if (_packImages != null) return _packImages!;
+    final file = _packImagesFile;
+    Map<String, String>? saved;
+    if (await file.exists()) {
+      try {
+        saved = Map<String, String>.from(jsonDecode(await file.readAsString()) as Map);
+      } catch (_) {
+        saved = null;
+      }
+    }
+    final fresh = saved != null &&
+        DateTime.now().difference(await file.lastModified()) < const Duration(days: 7);
+    if (!fresh) {
+      try {
+        final products = await _mtgjson.packProducts();
+        saved = {for (final e in products.entries) e.key: MtgjsonRecipe.packImageUrl(e.value)};
+        await cache.directory.create(recursive: true);
+        await file.writeAsString(jsonEncode(saved));
+      } catch (_) {
+        // Senza rete: foto salvate o bustine disegnate.
+      }
+    }
+    return _packImages = saved ?? const {};
+  }
+
+  /// Il set con la bustina standard (e la foto della bustina, se c'e').
+  Future<SetDefinition> genericSet(ScryfallSetInfo info) async =>
+      GenericSet.build(info, packImageUrl: (await packImages())[info.code]);
+
+  /// Le ultime [count] espansioni uscite, per la schermata iniziale e la
+  /// stanza. Senza elenco Scryfall (primo avvio offline) restano quelle
+  /// incluse nell'app.
+  Future<List<SetDefinition>> latestSets({int count = 5}) async {
+    final curated = {for (final s in await SetRegistry.loadAll()) s.code: s};
+    try {
+      final sets = (await draftableSets()).take(count);
+      return [for (final s in sets) curated[s.code] ?? await genericSet(s)];
+    } catch (_) {
+      return curated.values.toList();
+    }
+  }
+
   /// Espansioni con cui si puo' fare draft o sealed.
   Future<List<ScryfallSetInfo>> draftableSets({bool refresh = false}) async {
     final today = DateTime.now().toIso8601String().substring(0, 10);
@@ -74,7 +124,7 @@ class CardRepository {
     final curated = (await SetRegistry.loadAll()).where((s) => s.code == code).firstOrNull;
     if (curated != null) return curated;
     final info = (await catalog()).where((s) => s.code == code).firstOrNull;
-    return info == null ? null : withRealBooster(GenericSet.build(info));
+    return info == null ? null : withRealBooster(await genericSet(info));
   }
 
   File _recipeFile(String code) => File('${cache.directory.path}/recipe_$code.json');
