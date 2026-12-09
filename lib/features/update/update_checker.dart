@@ -42,18 +42,27 @@ class UpdateChecker {
   /// Gli errori di rete vengono ignorati: l'app deve funzionare anche offline.
   Future<AppRelease?> check(int currentBuild) async {
     try {
-      final response = await _http
-          .get(Uri.https('api.github.com', '/repos/$repository/releases/latest'),
-              headers: {'Accept': 'application/vnd.github+json'})
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return null;
-      final release = AppRelease.fromGitHubJson(
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
-      if (release == null || release.buildNumber <= currentBuild) return null;
-      return release;
+      return await checkOrThrow(currentBuild);
     } catch (_) {
       return null;
     }
+  }
+
+  /// Come [check], ma se GitHub non risponde lancia un'eccezione: serve al
+  /// controllo manuale per distinguere "sei aggiornato" da "non riesco a
+  /// controllare".
+  Future<AppRelease?> checkOrThrow(int currentBuild) async {
+    final response = await _http
+        .get(Uri.https('api.github.com', '/repos/$repository/releases/latest'),
+            headers: {'Accept': 'application/vnd.github+json'})
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw Exception('GitHub ha risposto ${response.statusCode}');
+    }
+    final release = AppRelease.fromGitHubJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+    if (release == null || release.buildNumber <= currentBuild) return null;
+    return release;
   }
 
   /// Controlla e, se serve, mostra la finestra di aggiornamento.
@@ -62,12 +71,44 @@ class UpdateChecker {
     final current = int.tryParse(info.buildNumber) ?? 0;
     final release = await UpdateChecker().check(current);
     if (release == null || !context.mounted) return;
-    await showDialog<void>(
+    await _showUpdateDialog(context, release, info.version);
+  }
+
+  /// Controllo chiesto dall'utente con il pulsante "Verifica aggiornamenti":
+  /// dice sempre com'e' andata, anche quando non c'e' niente di nuovo.
+  static Future<void> checkManually(BuildContext context, {UpdateChecker? checker}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var version = '';
+    AppRelease? release;
+    Object? error;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = info.version;
+      release = await (checker ?? UpdateChecker()).checkOrThrow(int.tryParse(info.buildNumber) ?? 0);
+    } catch (e) {
+      error = e;
+    }
+    if (!context.mounted) return;
+    if (release != null) {
+      await _showUpdateDialog(context, release, version);
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(error != null
+            ? 'Non riesco a controllare gli aggiornamenti. Verifica la connessione e riprova.'
+            : 'Sei gia\' aggiornato (versione $version).'),
+      ));
+  }
+
+  static Future<void> _showUpdateDialog(BuildContext context, AppRelease release, String version) {
+    return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Aggiornamento disponibile'),
         content: Text(
-          'E\' uscita la versione ${release.name} (hai la ${info.version}).\n\n'
+          'E\' uscita la versione ${release.name} (hai la $version).\n\n'
           'Tocca "Scarica", poi apri il file scaricato e conferma "Aggiorna". '
           'Le carte gia\' scaricate restano salvate.'
           '${release.notes.isEmpty ? '' : '\n\nNovita\': ${release.notes}'}',

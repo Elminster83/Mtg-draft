@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/profile/user_profile.dart';
 import '../../data/online/online_prefs.dart';
+import '../update/update_tile.dart';
 import 'player_avatar.dart';
 
 /// Il mio profilo: soprannome, nome e foto. Si compila una volta e si usa in
@@ -202,6 +203,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: const Icon(Icons.check),
                   label: const Text('Salva profilo'),
                 ),
+                if (!widget.firstTime) ...[
+                  const SizedBox(height: 24),
+                  const UpdateTile(),
+                ],
               ],
             ),
     );

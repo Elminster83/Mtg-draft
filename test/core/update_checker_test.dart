@@ -33,4 +33,12 @@ void main() {
     final failing = UpdateChecker(client: MockClient((_) async => throw Exception('offline')));
     expect(await failing.check(1), isNull);
   });
+
+  test('il controllo manuale distingue "aggiornato" da "errore"', () async {
+    expect(await _checker(200, _release('build-7')).checkOrThrow(7), isNull);
+    expect((await _checker(200, _release('build-8')).checkOrThrow(7))?.buildNumber, 8);
+    expect(_checker(500, {'message': 'boom'}).checkOrThrow(1), throwsException);
+    final failing = UpdateChecker(client: MockClient((_) async => throw Exception('offline')));
+    expect(failing.checkOrThrow(1), throwsException);
+  });
 }
