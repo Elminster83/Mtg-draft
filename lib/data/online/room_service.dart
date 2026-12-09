@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../../core/models/booster_pack.dart';
 import '../../core/online/online_models.dart';
+import '../../core/profile/user_profile.dart';
 import 'firebase_config.dart';
 
 /// Errore da mostrare all'utente cosi' com'e'.
@@ -65,8 +66,14 @@ class RoomService {
 
   static String normalizeCode(String code) => code.trim().toUpperCase().replaceAll(' ', '');
 
-  /// Crea una stanza nuova e ci entra come ospite. Restituisce il codice.
-  Future<String> createRoom({required String name, required String setCode, int totalSeats = 8}) async {
+  /// Crea una stanza nuova e ci entra come amministratore. L'espansione si
+  /// puo' scegliere dopo, nella sala d'attesa ([setCode] vuoto).
+  /// Restituisce il codice.
+  Future<String> createRoom({
+    required UserProfile profile,
+    String setCode = '',
+    int totalSeats = Room.defaultSeats,
+  }) async {
     final uid = await signIn();
     final random = Random.secure();
     for (var attempt = 0; attempt < 5; attempt++) {
@@ -81,17 +88,18 @@ class RoomService {
             ...Room(
               code: code,
               hostUid: uid,
-              hostName: name,
+              hostName: profile.nickname,
               setCode: setCode,
               totalSeats: totalSeats,
               status: RoomStatus.lobby,
+              lobbySeats: TableSeating.sync(const [], totalSeats, [uid]),
             ).toJson(),
             'createdAt': FieldValue.serverTimestamp(),
           });
           return true;
         });
         if (!created) continue;
-        await _setPlayer(code, uid, name);
+        await _setPlayer(code, uid, profile);
         return code;
       } on FirebaseException catch (e) {
         throw RoomException(_explain(e));
@@ -102,7 +110,7 @@ class RoomService {
 
   /// Entra nella stanza [code]. Se il draft e' gia' iniziato si puo' solo
   /// rientrare al proprio posto.
-  Future<Room> joinRoom(String code, {required String name}) async {
+  Future<Room> joinRoom(String code, {required UserProfile profile}) async {
     code = normalizeCode(code);
     if (code.isEmpty) throw RoomException('Scrivi il codice della stanza.');
     final uid = await signIn();
@@ -114,18 +122,21 @@ class RoomService {
         if (room.seatOf(uid) < 0) throw RoomException('Il draft in questa stanza e\' gia\' iniziato.');
         return room;
       }
-      await _setPlayer(code, uid, name);
+      await _setPlayer(code, uid, profile);
       return room;
     } on FirebaseException catch (e) {
       throw RoomException(_explain(e));
     }
   }
 
-  Future<void> _setPlayer(String code, String uid, String name) => _rooms
-      .doc(code)
-      .collection('players')
-      .doc(uid)
-      .set({'name': name, 'joinedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+  Future<void> _setPlayer(String code, String uid, UserProfile profile) =>
+      _rooms.doc(code).collection('players').doc(uid).set({
+        'name': profile.nickname,
+        'fullName': profile.fullName,
+        'avatar': profile.avatar,
+        'joinedAt': FieldValue.serverTimestamp(),
+        'lastSeen': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
   /// Esce dalla sala d'attesa (prima dell'inizio).
   Future<void> leaveRoom(String code) async {
@@ -137,16 +148,36 @@ class RoomService {
     }
   }
 
-  /// Chi ospita toglie un giocatore dalla sala d'attesa.
+  /// Chi ospita toglie un giocatore dalla stanza.
   Future<void> removePlayer(String code, String uid) =>
       _rooms.doc(code).collection('players').doc(uid).delete();
+
+  /// Segno di vita: la sala d'attesa mostra chi e' collegato.
+  Future<void> heartbeat(String code) async {
+    final uid = await signIn();
+    await _rooms
+        .doc(code)
+        .collection('players')
+        .doc(uid)
+        .update({'lastSeen': FieldValue.serverTimestamp()});
+  }
+
+  /// "Pronto" (o non piu' pronto) per le impostazioni attuali della stanza.
+  Future<void> setReady(Room room, bool ready) async {
+    final uid = await signIn();
+    await _rooms
+        .doc(room.code)
+        .collection('players')
+        .doc(uid)
+        .update({'ready': ready ? room.settingsVersion : -1});
+  }
 
   Stream<Room?> watchRoom(String code) => _rooms
       .doc(code)
       .snapshots()
       .map((s) => s.exists ? Room.fromJson(code, s.data()!) : null);
 
-  /// Giocatori nella sala d'attesa, in ordine di arrivo.
+  /// Giocatori nella stanza, in ordine di arrivo.
   Stream<List<RoomPlayer>> watchPlayers(String code) =>
       _rooms.doc(code).collection('players').snapshots().map((q) {
         final list = [
@@ -154,6 +185,10 @@ class RoomService {
             RoomPlayer(
               uid: d.id,
               name: d.data()['name'] as String? ?? '?',
+              fullName: d.data()['fullName'] as String? ?? '',
+              avatar: d.data()['avatar'] as String? ?? '',
+              readyVersion: (d.data()['ready'] as num?)?.toInt() ?? -1,
+              lastSeen: (d.data()['lastSeen'] as Timestamp?)?.toDate(),
               joinedAt: (d.data()['joinedAt'] as Timestamp?)?.toDate() ??
                   DateTime.now().add(const Duration(days: 1)),
             ),
@@ -162,24 +197,46 @@ class RoomService {
         return list;
       });
 
-  Future<void> setTotalSeats(String code, int seats) =>
-      _rooms.doc(code).update({'totalSeats': seats});
+  /// L'amministratore cambia espansione, formato o numero di posti: chi era
+  /// pronto deve confermare di nuovo.
+  Future<void> updateSettings(Room room, {String? setCode, String? format, int? totalSeats}) async {
+    final seats = totalSeats ?? room.totalSeats;
+    try {
+      await _rooms.doc(room.code).update({
+        'setCode': ?setCode,
+        'format': ?format,
+        'totalSeats': seats,
+        'lobbySeats': TableSeating.resize(room.lobbySeats, seats),
+        'settingsVersion': FieldValue.increment(1),
+      });
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// L'amministratore cambia chi siede dove.
+  Future<void> setLobbySeats(String code, List<String> seats) =>
+      _rooms.doc(code).update({'lobbySeats': seats});
 
   /// Chi ospita fa partire il draft: salva le bustine di ogni posto e chi
-  /// siede dove, tutto insieme.
+  /// siede dove, tutto insieme. [table] e' l'ordine dei posti della sala
+  /// d'attesa, gia' completo.
   Future<void> startDraft({
     required Room room,
+    required List<String> table,
     required List<RoomPlayer> players,
     required List<List<BoosterPack>> packsBySeat,
     required int seed,
   }) async {
+    final byUid = {for (final p in players) p.uid: p};
     final seats = <String>[];
     final names = <String>[];
     var bot = 0;
-    for (var s = 0; s < packsBySeat.length; s++) {
-      if (s < players.length) {
-        seats.add(players[s].uid);
-        names.add(players[s].name);
+    for (final s in table) {
+      final player = byUid[s];
+      if (player != null) {
+        seats.add(player.uid);
+        names.add(player.name);
       } else {
         seats.add('');
         names.add('Bot ${++bot}');

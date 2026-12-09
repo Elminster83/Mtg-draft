@@ -14,13 +14,17 @@ App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gath
 5. **Tutto si salva da solo** sul telefono: draft in corso, carte scelte e mazzo. Nella pagina dell'espansione, sotto "I tuoi draft", tocchi un draft in corso per riprenderlo o un mazzo finito per modificarlo. L'icona del cestino lo elimina.
 6. **Prova il mazzo**: dalla costruzione del mazzo. Peschi 7 carte, puoi fare mulligan (regola di Londra: ripeschi 7 e metti in fondo una carta per ogni mulligan), poi giochi i turni da solo: tocca una carta in mano per giocarla, tocca una carta sul campo per tapparla (tienila premuta per riprenderla in mano), "Pesca" e "Turno successivo".
 
-### Draft online con gli amici
+### Giocare con gli amici: stanza, tavolo e lobby
 
-1. Chi organizza apre l'espansione, tocca "Draft online con gli amici", scrive il suo nome e tocca "Crea una stanza". Riceve un codice di 5 lettere (per esempio `K7MPQ`) e lo manda agli amici con "Invia su WhatsApp" o "Copia invito".
-2. Gli amici, dalla schermata iniziale, toccano "Entra in una stanza con un codice", scrivono nome e codice. Compaiono nella lista "Al tavolo".
-3. Chi organizza sceglie quanti posti ha il tavolo (da 2 a 8): i posti liberi li occupano i bot. Poi tocca "Inizia il draft".
-4. Ognuno strappa la sua bustina e sceglie. La bustina passa al vicino solo dopo la sua scelta: se il vicino ci mette di piu', compare "In attesa che ... scelga".
-5. Se l'app si chiude si rientra dalla pagina dell'espansione (sotto "I tuoi draft") o riscrivendo il codice. Alla fine ognuno costruisce il suo mazzo come nel draft contro i bot.
+1. **Profilo.** La prima volta l'app chiede soprannome, nome (facoltativo) e foto. Si compila una volta sola (icona in alto a destra nella schermata iniziale) e si entra in ogni stanza con quello.
+2. **Crea una stanza** dalla schermata iniziale: chi la crea e' l'**amministratore**. Riceve un codice di 5 lettere (per esempio `K7MPQ`) da mandare con "Invita su WhatsApp" o "Copia invito".
+3. Nella stanza l'amministratore sceglie l'**espansione**, il formato (booster draft, 3 bustine) e i **posti al tavolo** (da 2 a 8, all'inizio 4).
+4. Gli amici toccano "Entra in una stanza con un codice" e si siedono da soli nel primo posto libero.
+5. **Il tavolo** si vede dall'alto, con il proprio posto in basso: chi e' alla tua sinistra sullo schermo riceve da te le bustine 1 e 3, chi e' a destra la bustina 2. L'amministratore tocca un posto per spostare un giocatore (rifacendo l'ordine del tavolo vero), mettere o togliere un bot, o togliere qualcuno dalla stanza. Ci sono anche "Posti a caso" e "Bot nei posti liberi".
+6. Ognuno tocca **"Sono pronto"**. Il pallino verde accanto alla foto dice chi e' collegato. Se l'amministratore cambia espansione o posti, tutti devono confermare di nuovo.
+7. "Inizia il draft" si attiva solo quando tutti i posti sono occupati (amici o bot) e tutti sono pronti.
+8. Ognuno strappa la sua bustina e sceglie. La bustina passa al vicino solo dopo la sua scelta: se il vicino ci mette di piu', compare "In attesa che ... scelga".
+9. Se l'app si chiude si rientra dalla pagina dell'espansione (sotto "I tuoi draft") o riscrivendo il codice. Alla fine ognuno costruisce il suo mazzo come nel draft contro i bot.
 
 Il draft online usa Firebase (piano gratuito): accesso anonimo, niente registrazione. Vedi "Configurare Firebase" piu' sotto.
 
@@ -141,8 +145,12 @@ Fonti: [Collecting Reality Fracture](https://magic.wizards.com/en/news/feature/c
 ## Prossimi passi
 
 1. ~~Draft locale contro i bot~~ (fatto).
-2. Multiplayer con inviti tra amici (stesso seed per generare le stesse bustine su tutti i telefoni).
-3. Altre espansioni.
+2. ~~Draft online con gli amici~~ (fatto).
+3. ~~Stanza con amministratore, tavolo, lobby e profilo~~ (fatto).
+4. Mazzo obbligatorio con convalida prima del torneo.
+5. Torneo: abbinamenti (svizzera, tutti contro tutti, eliminazione diretta), meglio delle 3, classifica.
+6. Tavolo di gioco 1 contro 1 su due dispositivi, tutto manuale (pesca, scry, sorveglia, tap, segnalini, punti vita, cimitero, esilio).
+7. Altre espansioni.
 
 Per il multiplayer il motore del draft (`DraftEngine`) non sa chi siede ai posti: riceve "il posto N sceglie la carta K" e passa le bustine. Bastera' sostituire i bot con giocatori remoti che inviano le loro scelte; con lo stesso seed tutti i telefoni generano le stesse bustine. Nel multiplayer un giocatore vede la bustina solo dopo che il vicino ha scelto: il motore lo gestisce gia' (ogni posto ha la sua coda di bustine) e la schermata del draft mostra "In attesa della prossima bustina" quando la coda e' vuota.
 

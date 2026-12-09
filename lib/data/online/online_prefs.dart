@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// Il nome con cui ci si presenta agli amici, salvato sul telefono.
+import '../../core/profile/user_profile.dart';
+
+/// Il profilo (soprannome, nome, foto) salvato sul telefono.
 class OnlinePrefs {
   OnlinePrefs(this.file);
 
@@ -10,19 +12,19 @@ class OnlinePrefs {
 
   final File file;
 
-  Future<String> loadName() async {
+  Future<UserProfile> loadProfile() async {
     try {
       final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      return json['name'] as String? ?? '';
+      return UserProfile.fromJson(json);
     } catch (_) {
-      return '';
+      return const UserProfile();
     }
   }
 
-  Future<void> saveName(String name) async {
+  Future<void> saveProfile(UserProfile profile) async {
     try {
       await file.parent.create(recursive: true);
-      await file.writeAsString(jsonEncode({'name': name}));
+      await file.writeAsString(jsonEncode(profile.toJson()));
     } catch (_) {
       // non importante
     }

@@ -218,7 +218,7 @@ class _SetScreenState extends State<SetScreen> {
                       set: widget.set,
                       pool: pool)),
               icon: const Icon(Icons.wifi),
-              label: const Text('Draft online con gli amici'),
+              label: const Text('Crea una stanza con questa espansione'),
             ),
             const SizedBox(height: 8),
             if (_saved.isNotEmpty) ...[
