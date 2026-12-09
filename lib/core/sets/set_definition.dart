@@ -13,6 +13,9 @@ enum PrintKind {
   /// Altri trattamenti da bustina (showcase, frame alternativi...).
   alt,
 
+  /// Qualsiasi stampa diversa da quella normale (borderless o alt).
+  special,
+
   /// Qualsiasi stampa.
   any;
 
@@ -142,7 +145,17 @@ class SetDefinition {
     this.accentColor = 0xFFFFD700,
     this.packImageUrl,
     this.packAspectRatio = 0.5,
+    this.packImageCrop,
+    this.generic = false,
+    this.symbolUrl,
   });
+
+  /// Simbolo dell'espansione (SVG), disegnato sulla bustina se manca la foto.
+  final String? symbolUrl;
+
+  /// true per i set con la bustina standard calcolata dalle rarita' (vedi
+  /// GenericSet); false per quelli con la ricetta fedele in `assets/sets/`.
+  final bool generic;
 
   final String code;
   final String name;
@@ -164,8 +177,20 @@ class SetDefinition {
   /// nell'app). Se manca o non si carica, la bustina viene disegnata.
   final String? packImageUrl;
 
-  /// Larghezza / altezza della foto della bustina.
+  /// Larghezza / altezza della foto della bustina (dopo il ritaglio).
   final double packAspectRatio;
+
+  /// Parte della foto da mostrare, in frazioni [sinistra, alto, destra,
+  /// basso]: serve quando la foto ha margini bianchi attorno alla bustina.
+  final List<double>? packImageCrop;
+
+  /// Carte Magic in una bustina (senza token).
+  int get cardsPerPack =>
+      slots.where((s) => !s.token).fold(0, (n, s) => n + s.count);
+
+  /// "Play Booster" dal 2024, "Booster" per i set precedenti.
+  String get boosterName =>
+      releaseDate.compareTo('2024-02-09') >= 0 ? 'Play Booster' : 'Booster';
 
   Set<String> get echoedPairNames =>
       {for (final pairs in echoedPairs.values) for (final p in pairs) ...p};
@@ -202,6 +227,9 @@ class SetDefinition {
       accentColor: _color(art['accentColor'] as String?, 0xFFFFD700),
       packImageUrl: art['imageUrl'] as String?,
       packAspectRatio: (art['aspectRatio'] as num?)?.toDouble() ?? 0.5,
+      generic: json['generic'] as bool? ?? false,
+      symbolUrl: art['symbolUrl'] as String?,
+      packImageCrop: (art['crop'] as List?)?.map((v) => (v as num).toDouble()).toList(),
     );
   }
 

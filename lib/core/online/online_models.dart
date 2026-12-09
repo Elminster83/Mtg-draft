@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../draft/draft_rules.dart';
 import '../models/booster_pack.dart';
 import '../models/mtg_card.dart';
 import '../tournament/tournament.dart';
@@ -38,7 +39,7 @@ class Room {
   /// Espansione scelta dall'amministratore; '' finche' non l'ha scelta.
   final String setCode;
 
-  /// Formato del draft (per ora solo [boosterFormat]).
+  /// Formato: [boosterFormat] o [sealedFormat].
   final String format;
 
   /// Posti al tavolo (amici + bot).
@@ -69,6 +70,10 @@ class Room {
   static const maxSeats = 8;
   static const defaultSeats = 4;
   static const boosterFormat = 'booster';
+  static const sealedFormat = 'sealed';
+
+  DraftFormat get draftFormat => DraftFormat.parse(format);
+  bool get isSealed => draftFormat == DraftFormat.sealed;
 
   bool get hasSet => setCode.isNotEmpty;
 

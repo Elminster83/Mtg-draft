@@ -68,7 +68,11 @@ class CardPool {
           return false;
         }
         final kind = kindById[card.id] ?? PrintKind.main;
-        if (filter.print != PrintKind.any && filter.print != kind) return false;
+        if (filter.print == PrintKind.special) {
+          if (kind == PrintKind.main) return false;
+        } else if (filter.print != PrintKind.any && filter.print != kind) {
+          return false;
+        }
         final isPair = pairNames.contains(_baseName(card.name));
         if (filter.echoedPair != null && filter.echoedPair != isPair) return false;
         if (filter.land != null && filter.land != card.isLand) return false;

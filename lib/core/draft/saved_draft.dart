@@ -21,6 +21,7 @@ class SavedDraft {
     this.deckBuilt = false,
     this.deckValidated = false,
     this.roomCode,
+    this.format = 'booster',
   })  : picks = picks ?? [],
         pool = pool ?? [],
         deckMain = deckMain ?? <int>{},
@@ -44,6 +45,11 @@ class SavedDraft {
   /// Mazzo: indici in [pool] e terre base per colore.
   final Set<int> deckMain;
   final Map<String, int> deckBasics;
+
+  /// Formato: 'booster' (booster draft) o 'sealed'.
+  final String format;
+
+  bool get isSealed => format == 'sealed';
 
   /// Codice della stanza se e' un draft online con gli amici.
   final String? roomCode;
@@ -75,6 +81,7 @@ class SavedDraft {
         'deckMain': deckMain.toList()..sort(),
         'deckBasics': deckBasics,
         if (roomCode != null) 'room': roomCode,
+        'format': format,
       };
 
   factory SavedDraft.fromJson(Map<String, dynamic> json) => SavedDraft(
@@ -100,5 +107,6 @@ class SavedDraft {
         deckMain: {...List<int>.from(json['deckMain'] as List? ?? const [])},
         deckBasics: Map<String, int>.from(json['deckBasics'] as Map? ?? const {}),
         roomCode: json['room'] as String?,
+        format: json['format'] as String? ?? 'booster',
       );
 }

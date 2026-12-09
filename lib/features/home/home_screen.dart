@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/sets/set_definition.dart';
@@ -7,7 +6,9 @@ import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../online/online_start_screen.dart';
 import '../profile/profile_screen.dart';
+import '../pack_opening/widgets/pack_art.dart';
 import '../update/update_checker.dart';
+import 'all_sets_screen.dart';
 import 'set_screen.dart';
 
 /// Schermata iniziale: elenco delle espansioni disponibili.
@@ -120,6 +121,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.travel_explore),
+                  title: const Text('Tutte le espansioni di Magic'),
+                  subtitle: const Text('Cerca qualsiasi set uscito in bustine, dal 1993 a oggi'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => AllSetsScreen(repository: repository, drafts: widget.drafts),
+                  )),
+                ),
+              ),
               const SizedBox(height: 24),
               const Text(
                 'Apri un\'espansione per aprire bustine, fare un draft contro i bot '
@@ -153,18 +165,10 @@ class _PackThumbnail extends StatelessWidget {
         ),
       ),
     );
-    final url = set.packImageUrl;
     return SizedBox(
       height: height,
       width: height * set.packAspectRatio,
-      child: url == null
-          ? fallback
-          : CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.contain,
-              placeholder: (_, _) => fallback,
-              errorWidget: (_, _, _) => fallback,
-            ),
+      child: packPhoto(set, fallback),
     );
   }
 }

@@ -4,15 +4,36 @@ library;
 
 enum DraftFormat {
   /// 3 bustine a testa: si sceglie una carta e si passa il resto.
-  boosterDraft(packsPerPlayer: 3, label: 'Booster draft'),
+  boosterDraft(
+    id: 'booster',
+    packsPerPlayer: 3,
+    label: 'Booster draft',
+    description: 'Booster draft: 3 bustine a testa, scegli una carta e passi il resto.',
+  ),
 
   /// 6 bustine a testa, si costruisce il mazzo con tutto il contenuto.
-  sealed(packsPerPlayer: 6, label: 'Sealed');
+  sealed(
+    id: 'sealed',
+    packsPerPlayer: 6,
+    label: 'Sealed',
+    description: 'Sealed: 6 bustine a testa, le apri e costruisci il mazzo con tutte le tue carte.',
+  );
 
-  const DraftFormat({required this.packsPerPlayer, required this.label});
+  const DraftFormat({
+    required this.id,
+    required this.packsPerPlayer,
+    required this.label,
+    required this.description,
+  });
 
+  /// Nome salvato nei dati (stanza, draft salvati).
+  final String id;
   final int packsPerPlayer;
   final String label;
+  final String description;
+
+  static DraftFormat parse(String? id) =>
+      values.firstWhere((f) => f.id == id, orElse: () => boosterDraft);
 }
 
 enum PassDirection { left, right }

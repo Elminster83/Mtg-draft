@@ -9,10 +9,22 @@ import 'widgets/pack_tear_opener.dart';
 /// Apre una o piu' bustine in sequenza: strappo, scorrimento delle carte e,
 /// alla fine, il riepilogo di tutte le carte aperte.
 class PackOpeningScreen extends StatefulWidget {
-  const PackOpeningScreen({super.key, required this.set, required this.packs});
+  const PackOpeningScreen({
+    super.key,
+    required this.set,
+    required this.packs,
+    this.onDone,
+    this.doneLabel = 'Continua',
+  });
 
   final SetDefinition set;
   final List<BoosterPack> packs;
+
+  /// Se presente, nel riepilogo compare un pulsante per andare avanti (per
+  /// esempio alla costruzione del mazzo nel sealed). Si puo' anche saltare
+  /// l'apertura delle bustine dal menu in alto.
+  final void Function(BuildContext context)? onDone;
+  final String doneLabel;
 
   @override
   State<PackOpeningScreen> createState() => _PackOpeningScreenState();
@@ -50,6 +62,13 @@ class _PackOpeningScreenState extends State<PackOpeningScreen> {
                 ? 'Bustina ${_packIndex + 1} di $total'
                 : widget.set.name),
         backgroundColor: Colors.transparent,
+        actions: [
+          if (widget.onDone != null && _stage != _Stage.summary)
+            TextButton(
+              onPressed: () => setState(() => _stage = _Stage.summary),
+              child: const Text('Salta'),
+            ),
+        ],
       ),
       body: SafeArea(
         child: AnimatedSwitcher(
@@ -89,7 +108,23 @@ class _PackOpeningScreenState extends State<PackOpeningScreen> {
                   ),
                 ],
               ),
-            _Stage.summary => _Summary(packs: widget.packs),
+            _Stage.summary => widget.onDone == null
+                ? _Summary(packs: widget.packs)
+                : Column(
+                    key: const ValueKey('summary'),
+                    children: [
+                      Expanded(child: _Summary(packs: widget.packs)),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                        child: FilledButton.icon(
+                          key: const Key('pack-opening-done'),
+                          onPressed: () => widget.onDone!(context),
+                          icon: const Icon(Icons.style),
+                          label: Text(widget.doneLabel),
+                        ),
+                      ),
+                    ],
+                  ),
           },
         ),
       ),

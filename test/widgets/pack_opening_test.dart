@@ -73,4 +73,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bustina 2 di 2'), findsOneWidget);
   });
+
+  testWidgets('sealed: si puo\' saltare l\'apertura e andare al mazzo', (tester) async {
+    final json = jsonDecode(File('assets/sets/fra.json').readAsStringSync()) as Map<String, dynamic>;
+    (json['packArt'] as Map<String, dynamic>).remove('imageUrl');
+    final def = SetDefinition.fromJson(json);
+    final packs = BoosterGenerator(CardPool(def, fakeFraCards(def)), random: Random(2))
+        .generateMany(6)
+        .map(_offline)
+        .toList();
+    var done = false;
+    await tester.pumpWidget(MaterialApp(
+      home: PackOpeningScreen(
+        set: def,
+        packs: packs,
+        doneLabel: 'Costruisci il mazzo',
+        onDone: (_) => done = true,
+      ),
+    ));
+    expect(find.text('Bustina 1 di 6'), findsOneWidget);
+    await tester.tap(find.text('Salta'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Le tue carte'), findsOneWidget);
+    await tester.tap(find.text('Costruisci il mazzo'));
+    expect(done, isTrue);
+  });
 }

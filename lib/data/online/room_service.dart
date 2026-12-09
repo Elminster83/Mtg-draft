@@ -311,6 +311,14 @@ class RoomService {
     return result;
   }
 
+  /// Bustine di un solo posto (sealed: ognuno apre le sue).
+  Future<List<BoosterPack>> loadSeatPacks(Room room, int seat) async {
+    final snap = await _rooms.doc(room.code).collection('packs').doc('$seat').get();
+    final data = snap.data();
+    if (data == null) throw RoomException('Bustine della stanza non trovate.');
+    return packsFromJson(room.setCode, data);
+  }
+
   /// Tutte le scelte, quelle vecchie subito e poi le nuove man mano.
   Stream<List<PickRecord>> watchPicks(String code) =>
       _rooms.doc(code).collection('picks').snapshots().map((q) => [

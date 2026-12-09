@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/models/mtg_card.dart';
+import '../../core/sets/generic_set.dart';
 
 /// Client minimale per l'API pubblica di Scryfall (https://scryfall.com/docs/api).
 ///
@@ -43,6 +44,21 @@ class ScryfallClient {
       if (next != null) await Future<void>.delayed(const Duration(milliseconds: 120));
     }
     return cards;
+  }
+}
+
+extension ScryfallSets on ScryfallClient {
+  /// Elenco di tutte le espansioni di Magic.
+  Future<List<ScryfallSetInfo>> sets() async {
+    final response = await _http.get(Uri.https('api.scryfall.com', '/sets'),
+        headers: ScryfallClient._headers);
+    if (response.statusCode != 200) {
+      throw ScryfallException('Scryfall ha risposto ${response.statusCode} per l\'elenco dei set');
+    }
+    final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    return [
+      for (final raw in body['data'] as List) ScryfallSetInfo.fromJson(raw as Map<String, dynamic>),
+    ];
   }
 }
 
