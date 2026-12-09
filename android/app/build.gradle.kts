@@ -47,6 +47,13 @@ android {
         }
     }
 
+    // Il controllo lint automatico delle build release va in crash analizzando
+    // il plugin firebase_core (bug di lint). I controlli veri sono
+    // flutter analyze e flutter test, gia' eseguiti dalla CI.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")

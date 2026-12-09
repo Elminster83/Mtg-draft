@@ -19,6 +19,7 @@ class SavedDraft {
     Set<int>? deckMain,
     Map<String, int>? deckBasics,
     this.deckBuilt = false,
+    this.roomCode,
   })  : picks = picks ?? [],
         pool = pool ?? [],
         deckMain = deckMain ?? <int>{},
@@ -43,6 +44,11 @@ class SavedDraft {
   final Set<int> deckMain;
   final Map<String, int> deckBasics;
 
+  /// Codice della stanza se e' un draft online con gli amici.
+  final String? roomCode;
+
+  bool get isOnline => roomCode != null;
+
   /// false finche' il mazzo non e' mai stato costruito (si propone quello automatico).
   bool deckBuilt;
 
@@ -63,6 +69,7 @@ class SavedDraft {
         'deckBuilt': deckBuilt,
         'deckMain': deckMain.toList()..sort(),
         'deckBasics': deckBasics,
+        if (roomCode != null) 'room': roomCode,
       };
 
   factory SavedDraft.fromJson(Map<String, dynamic> json) => SavedDraft(
@@ -86,5 +93,6 @@ class SavedDraft {
         deckBuilt: json['deckBuilt'] as bool? ?? false,
         deckMain: {...List<int>.from(json['deckMain'] as List? ?? const [])},
         deckBasics: Map<String, int>.from(json['deckBasics'] as Map? ?? const {}),
+        roomCode: json['room'] as String?,
       );
 }

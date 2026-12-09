@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mtg_draft/core/booster/card_pool.dart';
 import 'package:mtg_draft/core/draft/local_draft.dart';
 import 'package:mtg_draft/core/models/booster_pack.dart';
 import 'package:mtg_draft/core/models/mtg_card.dart';
+import 'package:mtg_draft/core/online/online_draft.dart';
+import 'package:mtg_draft/core/online/online_models.dart';
 import 'package:mtg_draft/core/sets/set_definition.dart';
 import 'package:mtg_draft/features/draft/deck_builder_screen.dart';
 import 'package:mtg_draft/features/draft/draft_screen.dart';
@@ -35,6 +39,55 @@ BoosterPack _offline(BoosterPack p) => BoosterPack(
     );
 
 void main() {
+  testWidgets('draft online: dopo la scelta si aspetta il vicino, poi arriva la bustina',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2200);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final json = jsonDecode(File('assets/sets/fra.json').readAsStringSync()) as Map<String, dynamic>;
+    (json['packArt'] as Map<String, dynamic>).remove('imageUrl');
+    final def = SetDefinition.fromJson(json);
+    final packs = generateDraftPacks(
+            CardPool(def, fakeFraCards(def)), const DraftConfig(players: 4, seed: 5))
+        .map((seat) => seat.map(_offline).toList())
+        .toList();
+    final me = OnlineDraft(packsBySeat: packs, mySeat: 1, humanSeats: {0, 1}, seed: 1);
+    final friend = OnlineDraft(packsBySeat: packs, mySeat: 0, humanSeats: {0, 1}, seed: 1);
+    final changes = StreamController<void>();
+    addTearDown(changes.close);
+    final sent = <PickRecord>[];
+
+    await tester.pumpWidget(MaterialApp(
+      home: DraftScreen(
+        set: def,
+        draft: me,
+        changes: changes.stream,
+        onPicked: (pick, index) => sent.add(me.recordOf(pick, index)),
+        waitingBuilder: (_) => Text('Aspetto posto ${me.waitingFor}'),
+      ),
+    ));
+    await tester.tap(find.byType(GestureDetector).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('Scegli questa carta'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(sent, hasLength(1));
+    expect(sent.single.packId, 'r0-s1');
+    expect(find.text('Aspetto posto 0'), findsOneWidget);
+
+    // L'amico al posto 0 sceglie: la sua bustina arriva qui.
+    me.receive(friend.recordOf(friend.pick(0), 0));
+    changes.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Scelta 2'), findsOneWidget);
+    expect(find.textContaining('Aspetto'), findsNothing);
+  });
+
   testWidgets('draft completo contro 3 bot fino alla costruzione del mazzo', (tester) async {
     tester.view.physicalSize = const Size(1080, 2200);
     tester.view.devicePixelRatio = 2.5;

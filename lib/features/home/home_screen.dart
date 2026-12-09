@@ -5,6 +5,7 @@ import '../../core/sets/set_definition.dart';
 import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
+import '../online/online_start_screen.dart';
 import '../update/update_checker.dart';
 import 'set_screen.dart';
 
@@ -83,10 +84,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              const SizedBox(height: 16),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.vpn_key),
+                  title: const Text('Entra in una stanza con un codice'),
+                  subtitle: const Text('Un amico ti ha invitato a un draft online'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => OnlineStartScreen(repository: repository, drafts: widget.drafts),
+                  )),
+                ),
+              ),
               const SizedBox(height: 24),
               const Text(
-                'Apri un\'espansione per fare un draft contro i bot o riprendere i tuoi draft salvati. '
-                'Altre espansioni e gli inviti tra amici arriveranno nei prossimi passi.',
+                'Apri un\'espansione per fare un draft contro i bot, creare una stanza per giocare '
+                'con gli amici o riprendere i tuoi draft salvati.',
                 style: TextStyle(color: Colors.grey),
               ),
             ],

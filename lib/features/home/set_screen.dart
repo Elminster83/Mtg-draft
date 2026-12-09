@@ -11,6 +11,9 @@ import '../../core/draft/draft_rules.dart';
 import '../../core/draft/local_draft.dart';
 import '../../core/draft/saved_draft.dart';
 import '../draft/draft_setup_screen.dart';
+import '../../data/online/room_service.dart';
+import '../online/online_draft_screen.dart';
+import '../online/online_start_screen.dart';
 import '../pack_opening/pack_opening_screen.dart';
 
 /// Dettaglio di un'espansione: download dei dati e apertura bustine.
@@ -57,6 +60,12 @@ class _SetScreenState extends State<SetScreen> {
     if (saved.finished) {
       _push(DeckBuilderScreen(
           set: widget.set, saved: saved, store: widget.drafts, cardPool: pool));
+      return;
+    }
+    if (saved.isOnline) {
+      if (RoomService.instance == null) return;
+      _push(OnlineDraftScreen(
+          code: saved.roomCode!, repository: widget.repository, drafts: widget.drafts, cardPool: pool));
       return;
     }
     if (pool == null) return;
@@ -200,9 +209,16 @@ class _SetScreenState extends State<SetScreen> {
               label: const Text('Booster draft contro i bot'),
             ),
             const SizedBox(height: 8),
-            const OutlinedButton(
-              onPressed: null,
-              child: Text('Draft con gli amici (in arrivo)'),
+            FilledButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => _push(OnlineStartScreen(
+                      repository: widget.repository,
+                      drafts: widget.drafts,
+                      set: widget.set,
+                      pool: pool)),
+              icon: const Icon(Icons.wifi),
+              label: const Text('Draft online con gli amici'),
             ),
             const SizedBox(height: 8),
             if (_saved.isNotEmpty) ...[
@@ -211,13 +227,16 @@ class _SetScreenState extends State<SetScreen> {
               for (final s in _saved)
                 Card(
                   child: ListTile(
-                    leading: Icon(s.finished ? Icons.style : Icons.hourglass_top),
+                    leading: Icon(s.finished ? Icons.style : (s.isOnline ? Icons.wifi : Icons.hourglass_top)),
                     title: Text(s.finished
                         ? 'Mazzo del ${_date(s.createdAt)}'
                         : 'Draft in corso del ${_date(s.createdAt)}'),
-                    subtitle: Text(s.finished
-                        ? '${s.pool.length} carte · ${s.players} giocatori · tocca per mazzo e prova'
-                        : '${s.pool.length} carte scelte · ${s.players} giocatori · tocca per riprendere'),
+                    subtitle: Text([
+                      if (s.isOnline) 'Online, stanza ${s.roomCode}',
+                      s.finished
+                          ? '${s.pool.length} carte · ${s.players} giocatori · tocca per mazzo e prova'
+                          : '${s.pool.length} carte scelte · ${s.players} giocatori · tocca per riprendere',
+                    ].join(' · ')),
                     onTap: _busy ? null : () => _openSaved(s),
                     trailing: IconButton(
                       tooltip: 'Elimina',
