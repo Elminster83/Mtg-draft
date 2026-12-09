@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/sets/set_definition.dart';
@@ -14,17 +15,52 @@ class PackArt extends StatelessWidget {
   final SetDefinition set;
 
   @override
-  Widget build(BuildContext context) {
-    final url = set.packImageUrl;
-    if (url == null) return DrawnPack(set: set);
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.contain,
-      fadeInDuration: Duration.zero,
-      placeholder: (_, _) => DrawnPack(set: set),
-      errorWidget: (_, _, _) => DrawnPack(set: set),
-    );
-  }
+  Widget build(BuildContext context) => packPhoto(set, DrawnPack(set: set));
+}
+
+/// Foto della bustina di [set] (ritagliata se il set lo chiede), oppure
+/// [fallback] se non c'e' o non si carica.
+Widget packPhoto(SetDefinition set, Widget fallback) {
+  final url = set.packImageUrl;
+  if (url == null) return fallback;
+  final crop = set.packImageCrop;
+  return CachedNetworkImage(
+    imageUrl: url,
+    fadeInDuration: Duration.zero,
+    placeholder: (_, _) => fallback,
+    errorWidget: (_, _, _) => fallback,
+    imageBuilder: (_, provider) => crop == null || crop.length != 4
+        ? Image(image: provider, fit: BoxFit.contain)
+        : _Cropped(crop: crop, child: Image(image: provider, fit: BoxFit.fill)),
+  );
+}
+
+/// Mostra solo la parte [crop] (frazioni sinistra, alto, destra, basso)
+/// del figlio, allargata a tutto lo spazio disponibile.
+class _Cropped extends StatelessWidget {
+  const _Cropped({required this.crop, required this.child});
+
+  final List<double> crop;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final fullW = box.maxWidth / (crop[2] - crop[0]);
+        final fullH = box.maxHeight / (crop[3] - crop[1]);
+        return ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: fullW,
+            maxWidth: fullW,
+            minHeight: fullH,
+            maxHeight: fullH,
+            child: Transform.translate(
+              offset: Offset(-crop[0] * fullW, -crop[1] * fullH),
+              child: SizedBox(width: fullW, height: fullH, child: child),
+            ),
+          ),
+        );
+      });
 }
 
 /// Bustina disegnata in codice: gradiente nei colori del set, bordi
@@ -63,14 +99,10 @@ class DrawnPack extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                Icon(
-                  Icons.auto_awesome,
-                  size: 72,
-                  color: Color(set.accentColor),
-                ),
+                _Symbol(set: set),
                 const Spacer(),
-                const Text(
-                  'PLAY BOOSTER',
+                Text(
+                  set.boosterName.toUpperCase(),
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -79,7 +111,7 @@ class DrawnPack extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '14 carte Magic',
+                  '${set.cardsPerPack} carte Magic',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
                 ),
                 const SizedBox(height: 24),
@@ -87,6 +119,35 @@ class DrawnPack extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Simbolo dell'espansione al centro della bustina disegnata.
+class _Symbol extends StatelessWidget {
+  const _Symbol({required this.set});
+  final SetDefinition set;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(Icons.auto_awesome, size: 72, color: Color(set.accentColor));
+    final url = set.symbolUrl;
+    if (url == null) return icon;
+    return Container(
+      width: 120,
+      height: 120,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.9),
+        boxShadow: const [BoxShadow(blurRadius: 16, color: Colors.black54)],
+      ),
+      child: SvgPicture.network(
+        url,
+        colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+        placeholderBuilder: (_) => icon,
+        errorBuilder: (_, _, _) => icon,
       ),
     );
   }

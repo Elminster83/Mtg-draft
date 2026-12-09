@@ -8,11 +8,12 @@ import '../../core/draft/saved_draft.dart';
 import '../../core/online/online_draft.dart';
 import '../../core/online/online_models.dart';
 import '../../core/sets/set_definition.dart';
-import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../../data/online/room_service.dart';
+import '../../core/models/booster_pack.dart';
 import '../draft/draft_screen.dart';
+import '../sealed/sealed_flow.dart';
 
 /// Draft online: scarica le bustine della stanza, rimette in pari le scelte
 /// gia' fatte e poi mostra la normale schermata del draft, che si aggiorna
@@ -43,6 +44,10 @@ class _OnlineDraftScreenState extends State<OnlineDraftScreen> {
   CardPool? _pool;
   OnlineDraft? _draft;
   SavedDraft? _saved;
+
+  /// Sealed: le mie bustine da aprire (null se le ho gia' aperte).
+  List<BoosterPack>? _sealedPacks;
+  bool _sealedReady = false;
   String? _error;
   final _changes = StreamController<void>.broadcast();
   StreamSubscription<List<PickRecord>>? _picks;
@@ -68,10 +73,14 @@ class _OnlineDraftScreenState extends State<OnlineDraftScreen> {
       if (room == null) throw RoomException('La stanza ${widget.code} non esiste piu\'.');
       final seat = room.seatOf(uid);
       if (seat < 0) throw RoomException('Non hai un posto in questo draft.');
-      final set = (await SetRegistry.loadAll()).where((s) => s.code == room.setCode).firstOrNull;
+      final set = await widget.repository.findSet(room.setCode);
       if (set == null) {
-        throw RoomException('Questa versione dell\'app non conosce l\'espansione '
-            '${room.setCode.toUpperCase()}: aggiorna l\'app.');
+        throw RoomException('Non trovo l\'espansione ${room.setCode.toUpperCase()}: '
+            'controlla la connessione o aggiorna l\'app.');
+      }
+      if (room.isSealed) {
+        await _loadSealed(room, seat, set);
+        return;
       }
       final packs = await service.loadPacks(room);
       final draft = OnlineDraft(
@@ -135,6 +144,45 @@ class _OnlineDraftScreenState extends State<OnlineDraftScreen> {
     }
   }
 
+  /// Sealed: niente passaggi. Prendo le mie bustine, salvo le carte e apro
+  /// le bustine; poi mazzo, convalida e torneo come nel draft.
+  Future<void> _loadSealed(Room room, int seat, SetDefinition set) async {
+    final id = 'online-${room.code}';
+    final existing =
+        (await widget.drafts?.list(setCode: set.code))?.where((d) => d.id == id).firstOrNull;
+    var pool = widget.cardPool;
+    if (pool == null && await widget.repository.isDownloaded(set)) {
+      try {
+        pool = await widget.repository.loadPool(set);
+      } catch (_) {
+        // Serve solo per le terre base nella prova del mazzo.
+      }
+    }
+    List<BoosterPack>? packs;
+    var saved = existing;
+    if (saved == null || saved.pool.isEmpty) {
+      packs = await service.loadSeatPacks(room, seat);
+      saved = Sealed.newSaved(
+        id: id,
+        set: set,
+        packs: packs,
+        seed: room.seed,
+        players: room.totalSeats,
+        roomCode: room.code,
+      );
+      await widget.drafts?.save(saved);
+    }
+    if (!mounted) return;
+    setState(() {
+      _room = room;
+      _set = set;
+      _pool = pool;
+      _saved = saved;
+      _sealedPacks = packs;
+      _sealedReady = true;
+    });
+  }
+
   void _send(OnlineDraft draft, int index, DraftPick pick) {
     service.sendPick(widget.code, draft.recordOf(pick, index)).catchError((Object e) {
       if (mounted) {
@@ -187,6 +235,13 @@ class _OnlineDraftScreenState extends State<OnlineDraftScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_sealedReady) {
+      final packs = _sealedPacks;
+      return packs == null
+          ? Sealed.deckScreen(set: _set!, saved: _saved!, store: widget.drafts, cardPool: _pool)
+          : Sealed.openingScreen(
+              set: _set!, packs: packs, saved: _saved!, store: widget.drafts, cardPool: _pool);
+    }
     final draft = _draft;
     if (draft == null) {
       return Scaffold(

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/booster/card_pool.dart';
+import '../../core/draft/draft_rules.dart';
 import '../../core/draft/local_draft.dart';
 import '../../core/online/online_models.dart';
 import '../../core/sets/set_definition.dart';
@@ -14,6 +15,7 @@ import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../../data/online/room_service.dart';
+import '../home/all_sets_screen.dart';
 import 'online_draft_screen.dart';
 import 'seating_table.dart';
 
@@ -44,6 +46,9 @@ class LobbyScreen extends StatefulWidget {
   State<LobbyScreen> createState() => _LobbyScreenState();
 }
 
+/// Valore speciale del menu delle espansioni: apre l'elenco completo.
+const _otherSet = '#altro';
+
 class _LobbyScreenState extends State<LobbyScreen> {
   RoomService get service => RoomService.instance!;
 
@@ -51,6 +56,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
   Room? _room;
   List<RoomPlayer> _players = const [];
   List<SetDefinition> _sets = const [];
+
+  /// Espansione della stanza presa dall'elenco completo (non tra quelle in
+  /// evidenza).
+  SetDefinition? _extraSet;
+  String? _extraLoading;
   CardPool? _pool;
   String? _poolLoading;
   int? _selectedSeat;
@@ -71,6 +81,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     SetRegistry.loadAll().then((sets) {
       if (mounted) setState(() => _sets = sets);
       _maybeLoadPool();
+      _resolveSet();
     });
     service.signIn().then((uid) {
       if (mounted) setState(() => _uid = uid);
@@ -101,7 +112,35 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   SetDefinition? get _set {
     final code = _room?.setCode ?? widget.set?.code;
-    return _sets.where((s) => s.code == code).firstOrNull ?? (widget.set?.code == code ? widget.set : null);
+    return _sets.where((s) => s.code == code).firstOrNull ??
+        (widget.set?.code == code ? widget.set : null) ??
+        (_extraSet?.code == code ? _extraSet : null);
+  }
+
+  /// Se la stanza usa un set fuori da quelli in evidenza, lo cerca
+  /// nell'elenco completo di Scryfall.
+  Future<void> _resolveSet() async {
+    final code = _room?.setCode ?? '';
+    if (code.isEmpty || _set != null || _extraLoading == code) return;
+    _extraLoading = code;
+    try {
+      final set = await widget.repository.findSet(code);
+      if (mounted && set != null) setState(() => _extraSet = set);
+      _maybeLoadPool();
+    } catch (_) {
+      // Senza internet si mostra solo il codice.
+    } finally {
+      _extraLoading = null;
+    }
+  }
+
+  Future<void> _pickOtherSet(Room room) async {
+    final set = await Navigator.of(context).push<SetDefinition>(MaterialPageRoute(
+      builder: (_) => AllSetsScreen(repository: widget.repository, pick: true),
+    ));
+    if (set == null || !mounted) return;
+    setState(() => _extraSet = set);
+    if (set.code != room.setCode) _write(() => service.updateSettings(room, setCode: set.code));
   }
 
   Future<void> _onRoom(Room? room) async {
@@ -129,6 +168,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     }
     _syncSeats();
     _maybeLoadPool();
+    _resolveSet();
   }
 
   void _onPlayers(List<RoomPlayer> players) {
@@ -270,7 +310,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
     });
     try {
       final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
-      final packs = generateDraftPacks(pool, DraftConfig(players: table.length, seed: seed));
+      final format = room.draftFormat;
+      final packs = generateDraftPacks(
+          pool, DraftConfig(players: table.length, packsPerPlayer: format.packsPerPlayer, seed: seed));
       await service.startDraft(room: room, table: table, players: _players, packsBySeat: packs, seed: seed);
     } on RoomException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -408,20 +450,53 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         hint: const Text('Scegli l\'espansione'),
                         items: [
                           for (final s in _sets) DropdownMenuItem(value: s.code, child: Text(s.name)),
+                          if (room.hasSet && !_sets.any((s) => s.code == room.setCode))
+                            DropdownMenuItem(
+                                value: room.setCode,
+                                child: Text(set?.name ?? room.setCode.toUpperCase())),
+                          const DropdownMenuItem(
+                            value: _otherSet,
+                            child: Text('Altra espansione (tutte quelle di Magic)...'),
+                          ),
                         ],
                         onChanged: (code) {
-                          if (code != null && code != room.setCode) {
+                          if (code == _otherSet) {
+                            _pickOtherSet(room);
+                          } else if (code != null && code != room.setCode) {
                             _write(() => service.updateSettings(room, setCode: code));
                           }
                         },
                       )
                     : Text(set?.name ?? (room.hasSet ? room.setCode.toUpperCase() : 'Non ancora scelta')),
               ),
-              const ListTile(
-                leading: Icon(Icons.style),
-                title: Text('Formato'),
-                subtitle: Text('Booster draft: 3 bustine a testa'),
+              ListTile(
+                leading: const Icon(Icons.style),
+                title: const Text('Formato'),
+                subtitle: _isHost
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: SegmentedButton<DraftFormat>(
+                          key: const Key('format-picker'),
+                          segments: const [
+                            ButtonSegment(value: DraftFormat.boosterDraft, label: Text('Booster draft')),
+                            ButtonSegment(value: DraftFormat.sealed, label: Text('Sealed')),
+                          ],
+                          selected: {room.draftFormat},
+                          onSelectionChanged: (v) {
+                            final f = v.first;
+                            if (f != room.draftFormat) {
+                              _write(() => service.updateSettings(room, format: f.id));
+                            }
+                          },
+                        ),
+                      )
+                    : Text(room.draftFormat.description),
               ),
+              if (_isHost)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
+                  child: Text(room.draftFormat.description, style: theme.textTheme.bodySmall),
+                ),
               ListTile(
                 leading: const Icon(Icons.event_seat),
                 title: const Text('Posti al tavolo'),
@@ -491,7 +566,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
             ],
           ),
-        if (mySeat >= 0 && table.length > 1)
+        if (mySeat >= 0 && table.length > 1 && !room.isSealed)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Card(
@@ -544,12 +619,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
           FilledButton.icon(
             onPressed: _starting || missing != null || !poolReady ? null : _start,
             icon: const Icon(Icons.play_arrow),
-            label: const Text('Inizia il draft'),
+            label: Text(room.isSealed ? 'Inizia il sealed' : 'Inizia il draft'),
           ),
         ] else if (missing == null)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('In attesa che l\'amministratore inizi il draft...', textAlign: TextAlign.center),
+            child: Text('In attesa che l\'amministratore inizi...', textAlign: TextAlign.center),
           ),
       ],
     );

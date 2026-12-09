@@ -1,0 +1,89 @@
+{
+  "code": "trk",
+  "name": "Star Trek",
+  "releaseDate": "2026-11-13",
+  "packArt": {
+    "imageUrl": "https://www.cardkingdom.com/images/magic-the-gathering/star-trek/star-trek-play-booster-pack-10953.jpg",
+    "crop": [0.2775, 0.0833, 0.7217, 0.9167],
+    "aspectRatio": 0.533,
+    "primaryColor": "#0B1A3A", "secondaryColor": "#B8862B", "accentColor": "#F4C542" },
+  "sources": {
+    "main": "e:trk cn<=445",
+    "stardates": "e:sds",
+    "tokens": "e:ttrk"
+  },
+  "notes": [
+    "Composizione dalla pagina ufficiale 'Collecting Star Trek' (magic.wizards.com): 14 carte + 1 token a due facce.",
+    "Le stampe con numero oltre 445 (extended art, surge foil, headliner, bundle) sono solo nelle Collector Booster e non vengono usate.",
+    "I trattamenti LCARS, Klingon, scene e Enterprise classica sono raggruppati: viene estratta una stampa alternativa di quella rarita' secondo Scryfall.",
+    "Stardates (set SDS): in 1 bustina su 25 sostituisce una comune."
+  ],
+  "pools": {
+    "common":       { "source": "main", "rarities": ["common"], "print": "main", "land": false },
+    "uncommon":     { "source": "main", "rarities": ["uncommon"], "print": "main", "land": false, "fallback": "common" },
+    "rare":         { "source": "main", "rarities": ["rare"], "print": "main", "fallback": "uncommon" },
+    "mythic":       { "source": "main", "rarities": ["mythic"], "print": "main", "fallback": "rare" },
+    "altCommon":    { "source": "main", "rarities": ["common"], "print": "special", "land": false, "fallback": "common" },
+    "altUncommon":  { "source": "main", "rarities": ["uncommon"], "print": "special", "land": false, "fallback": "uncommon" },
+    "altRare":      { "source": "main", "rarities": ["rare"], "print": "special", "land": false, "fallback": "rare" },
+    "altMythic":    { "source": "main", "rarities": ["mythic"], "print": "special", "land": false, "fallback": "mythic" },
+    "specialLand":  { "source": "main", "rarities": ["rare", "mythic"], "print": "special", "land": true, "basic": false, "fallback": "rare" },
+    "uncommonLand": { "source": "main", "rarities": ["uncommon"], "print": "main", "land": true, "fallback": "uncommon" },
+    "stardates":    { "source": "stardates", "print": "any", "fallback": "common" },
+    "defaultBasic": { "source": "main", "print": "any", "land": true, "basic": true, "fullArt": false },
+    "specialBasic": { "source": "main", "print": "any", "land": true, "basic": true, "fullArt": true, "fallback": "defaultBasic" },
+    "commonDual":   { "source": "main", "rarities": ["common"], "print": "main", "land": true, "basic": false, "fallback": "defaultBasic" },
+    "token":        { "source": "tokens", "print": "any" }
+  },
+  "slots": [
+    { "label": "Comune", "count": 6, "outcomes": [ { "pool": "common", "weight": 100 } ] },
+    { "label": "Comune / Stardates", "outcomes": [
+      { "pool": "common", "weight": 93.1 },
+      { "pool": "altCommon", "weight": 2.9 },
+      { "pool": "stardates", "weight": 4.0 }
+    ] },
+    { "label": "Non comune", "count": 3, "outcomes": [
+      { "pool": "uncommon", "weight": 90.7 },
+      { "pool": "uncommonLand", "weight": 2.0 },
+      { "pool": "altUncommon", "weight": 7.3 }
+    ] },
+    { "label": "Jolly", "outcomes": [
+      { "pool": "common", "weight": 20.8 },
+      { "pool": "uncommon", "weight": 54.1 },
+      { "pool": "rare", "weight": 16.7 },
+      { "pool": "mythic", "weight": 2.6 },
+      { "pool": "altCommon", "weight": 0.5 },
+      { "pool": "altUncommon", "weight": 3.5 },
+      { "pool": "altRare", "weight": 1.0 },
+      { "pool": "altMythic", "weight": 0.3 },
+      { "pool": "specialLand", "weight": 1.0 }
+    ] },
+    { "label": "Rara / Mitica", "outcomes": [
+      { "pool": "rare", "weight": 80.1 },
+      { "pool": "mythic", "weight": 12.4 },
+      { "pool": "altRare", "weight": 4.3 },
+      { "pool": "altMythic", "weight": 0.8 },
+      { "pool": "specialLand", "weight": 2.4 }
+    ] },
+    { "label": "Foil", "foil": true, "outcomes": [
+      { "pool": "common", "weight": 51.2 },
+      { "pool": "uncommon", "weight": 34.7 },
+      { "pool": "rare", "weight": 6.3 },
+      { "pool": "mythic", "weight": 1.0 },
+      { "pool": "altCommon", "weight": 0.5 },
+      { "pool": "altUncommon", "weight": 3.7 },
+      { "pool": "altRare", "weight": 0.5 },
+      { "pool": "altMythic", "weight": 0.2 },
+      { "pool": "specialLand", "weight": 0.5 }
+    ] },
+    { "label": "Terra", "outcomes": [
+      { "pool": "commonDual", "weight": 40.0 },
+      { "pool": "commonDual", "weight": 10.0, "foil": true },
+      { "pool": "defaultBasic", "weight": 26.7 },
+      { "pool": "defaultBasic", "weight": 6.7, "foil": true },
+      { "pool": "specialBasic", "weight": 13.4 },
+      { "pool": "specialBasic", "weight": 3.4, "foil": true }
+    ] },
+    { "label": "Token", "token": true, "optional": true, "outcomes": [ { "pool": "token", "weight": 100 } ] }
+  ]
+}

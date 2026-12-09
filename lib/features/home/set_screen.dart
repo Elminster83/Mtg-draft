@@ -15,6 +15,7 @@ import '../../data/online/room_service.dart';
 import '../online/online_draft_screen.dart';
 import '../online/online_start_screen.dart';
 import '../pack_opening/pack_opening_screen.dart';
+import '../sealed/sealed_flow.dart';
 
 /// Dettaglio di un'espansione: download dei dati e apertura bustine.
 class SetScreen extends StatefulWidget {
@@ -146,6 +147,22 @@ class _SetScreenState extends State<SetScreen> {
     }
   }
 
+  /// Sealed da solo: 6 bustine, poi il mazzo. Si salva come un draft.
+  void _sealed() {
+    final pool = _pool!;
+    final now = DateTime.now();
+    final packs = BoosterGenerator(pool).generateMany(DraftFormat.sealed.packsPerPlayer);
+    final saved = Sealed.newSaved(
+      id: 'sealed-${now.millisecondsSinceEpoch}',
+      set: widget.set,
+      packs: packs,
+      seed: now.millisecondsSinceEpoch & 0x7fffffff,
+    );
+    widget.drafts?.save(saved);
+    _push(Sealed.openingScreen(
+        set: widget.set, packs: packs, saved: saved, store: widget.drafts, cardPool: pool));
+  }
+
   void _open(int count) {
     final packs = BoosterGenerator(_pool!).generateMany(count);
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -187,6 +204,15 @@ class _SetScreenState extends State<SetScreen> {
                 ]),
               ),
             ),
+          if (widget.set.generic)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Bustina standard'),
+                subtitle: Text('Composizione calcolata dalle rarita\' (${widget.set.cardsPerPack} carte): '
+                    'per i set piu\' vecchi la bustina vera poteva essere un po\' diversa.'),
+              ),
+            ),
           if (pool != null) ...[
             FilledButton.icon(
               onPressed: _busy ? null : () => _open(1),
@@ -194,10 +220,10 @@ class _SetScreenState extends State<SetScreen> {
               label: const Text('Apri una bustina'),
             ),
             const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              onPressed: _busy ? null : () => _open(DraftFormat.sealed.packsPerPlayer),
+            FilledButton.icon(
+              onPressed: _busy ? null : _sealed,
               icon: const Icon(Icons.inventory_2),
-              label: const Text('Apri 6 bustine (prova sealed)'),
+              label: const Text('Sealed da solo: 6 bustine e mazzo'),
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
@@ -218,7 +244,7 @@ class _SetScreenState extends State<SetScreen> {
                       set: widget.set,
                       pool: pool)),
               icon: const Icon(Icons.wifi),
-              label: const Text('Crea una stanza con questa espansione'),
+              label: const Text('Crea una stanza (draft o sealed con gli amici)'),
             ),
             const SizedBox(height: 8),
             if (_saved.isNotEmpty) ...[
@@ -228,13 +254,17 @@ class _SetScreenState extends State<SetScreen> {
                 Card(
                   child: ListTile(
                     leading: Icon(s.finished ? Icons.style : (s.isOnline ? Icons.wifi : Icons.hourglass_top)),
-                    title: Text(s.finished
+                    title: Text(s.isSealed
+                        ? 'Sealed del ${_date(s.createdAt)}'
+                        : s.finished
                         ? 'Mazzo del ${_date(s.createdAt)}'
                         : 'Draft in corso del ${_date(s.createdAt)}'),
                     subtitle: Text([
                       if (s.isOnline) 'Online, stanza ${s.roomCode}',
                       s.finished
-                          ? '${s.pool.length} carte · ${s.players} giocatori · tocca per mazzo e prova'
+                          ? (s.isSealed
+                              ? '${s.pool.length} carte · ${s.packsPerPlayer} bustine · tocca per mazzo e prova'
+                              : '${s.pool.length} carte · ${s.players} giocatori · tocca per mazzo e prova')
                           : '${s.pool.length} carte scelte · ${s.players} giocatori · tocca per riprendere',
                     ].join(' · ')),
                     onTap: _busy ? null : () => _openSaved(s),

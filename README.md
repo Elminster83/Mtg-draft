@@ -39,7 +39,15 @@ Il draft online usa Firebase (piano gratuito): accesso anonimo, niente registraz
 
 I bot scelgono per rarita' (mitica > rara > non comune > comune) e, dopo le prime 4 scelte, preferiscono i loro due colori principali, con un po' di casualita'.
 
-Espansioni disponibili: **Reality Fracture** (codice `FRA`).
+### Sealed
+
+1. **Da solo**: nella pagina dell'espansione tocca "Sealed da solo: 6 bustine e mazzo". Apri le 6 bustine (o tocca "Salta"), poi "Costruisci il mazzo". Si salva tra "I tuoi draft".
+2. **Con gli amici**: nella stanza l'amministratore sceglie il formato **Sealed**. Ognuno apre le sue 6 bustine sul proprio telefono (niente passaggi di carte), costruisce e convalida il mazzo, poi si gioca il torneo come dopo il draft. Con i bot nei posti liberi si puo' provare anche da soli (i bot non giocano il torneo).
+
+### Espansioni
+
+- **Con bustina fedele** (probabilita' ufficiali e foto della bustina): **Star Trek** (`TRK`) e **Reality Fracture** (`FRA`). Sono i file in `assets/sets/`: per aggiungerne una basta un nuovo file JSON nella cartella, l'app lo trova da sola.
+- **Tutte le altre**: "Tutte le espansioni di Magic" nella schermata iniziale (o "Altra espansione" nella stanza) mostra ogni set uscito in bustine, preso da Scryfall, con ricerca per nome, codice o anno. Per questi set la bustina e' standard, calcolata dalle rarita': Draft Booster (10 comuni, 3 non comuni, 1 rara o mitica, 1 terra) fino al 2023, Play Booster dal 2024. Sono esclusi i prodotti senza bustine (mazzi Commander, Secret Lair, set solo digitali).
 
 ## Installare l'app sul telefono (senza programmare)
 
