@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../models/booster_pack.dart';
 import '../models/mtg_card.dart';
+import '../tournament/tournament.dart';
 
 /// Stato di una stanza online.
 enum RoomStatus { lobby, drafting }
@@ -27,6 +28,7 @@ class Room {
     this.packsPerPlayer = 3,
     this.seats = const [],
     this.seatNames = const [],
+    this.tournament,
   });
 
   final String code;
@@ -60,6 +62,9 @@ class Room {
   /// Nomi da mostrare per ogni posto ("Bot 3" per i bot).
   final List<String> seatNames;
 
+  /// Torneo dopo il draft; null finche' l'amministratore non lo avvia.
+  final Tournament? tournament;
+
   static const minSeats = 2;
   static const maxSeats = 8;
   static const defaultSeats = 4;
@@ -87,6 +92,7 @@ class Room {
         'packsPerPlayer': packsPerPlayer,
         'seats': seats,
         'seatNames': seatNames,
+        if (tournament != null) 'tournament': tournament!.toJson(),
       };
 
   factory Room.fromJson(String code, Map<String, dynamic> json) => Room(
@@ -103,6 +109,9 @@ class Room {
         packsPerPlayer: (json['packsPerPlayer'] as num?)?.toInt() ?? 3,
         seats: List<String>.from(json['seats'] as List? ?? const []),
         seatNames: List<String>.from(json['seatNames'] as List? ?? const []),
+        tournament: json['tournament'] is Map
+            ? Tournament.fromJson(Map<String, dynamic>.from(json['tournament'] as Map))
+            : null,
       );
 }
 
@@ -116,6 +125,9 @@ class RoomPlayer {
     this.avatar = '',
     this.readyVersion = -1,
     this.lastSeen,
+    this.deckReady = false,
+    this.deckSize = 0,
+    this.report,
   });
 
   final String uid;
@@ -134,12 +146,67 @@ class RoomPlayer {
   /// Ultimo segno di vita dell'app.
   final DateTime? lastSeen;
 
+  /// Ha convalidato il mazzo dopo il draft.
+  final bool deckReady;
+  final int deckSize;
+
+  /// Ultimo risultato segnato da questo giocatore, da registrare nel torneo.
+  final ResultReport? report;
+
   /// Dopo quanto tempo senza segni di vita si considera scollegato.
   static const offlineAfter = Duration(seconds: 100);
 
   bool isReady(Room room) => readyVersion == room.settingsVersion;
 
   bool isOnline(DateTime now) => lastSeen == null || now.difference(lastSeen!) < offlineAfter;
+}
+
+/// Risultato di un incontro segnato da un giocatore. L'amministratore lo
+/// registra nel torneo.
+class ResultReport {
+  const ResultReport({
+    required this.round,
+    required this.table,
+    required this.winsA,
+    required this.winsB,
+    this.draws = 0,
+  });
+
+  final int round;
+  final int table;
+  final int winsA;
+  final int winsB;
+  final int draws;
+
+  Map<String, dynamic> toJson() =>
+      {'round': round, 'table': table, 'winsA': winsA, 'winsB': winsB, 'draws': draws};
+
+  static ResultReport? fromJson(Object? json) {
+    if (json is! Map) return null;
+    return ResultReport(
+      round: (json['round'] as num?)?.toInt() ?? 0,
+      table: (json['table'] as num?)?.toInt() ?? 0,
+      winsA: (json['winsA'] as num?)?.toInt() ?? 0,
+      winsB: (json['winsB'] as num?)?.toInt() ?? 0,
+      draws: (json['draws'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Registra i risultati segnati dai giocatori negli incontri del turno
+  /// ancora aperti. Restituisce true se il torneo e' cambiato.
+  static bool applyAll(Tournament t, Iterable<RoomPlayer> players) {
+    var changed = false;
+    for (final p in players) {
+      final r = p.report;
+      if (r == null || r.round != t.currentRound) continue;
+      final m = t.roundMatches(r.round).where((m) => m.table == r.table).firstOrNull;
+      if (m == null || m.done || !m.involves(p.uid)) continue;
+      if (t.format == TournamentFormat.singleElimination && r.winsA == r.winsB) continue;
+      m.setResult(r.winsA, r.winsB, draws: r.draws);
+      changed = true;
+    }
+    return changed;
+  }
 }
 
 /// Chi siede dove prima dell'inizio. Ogni posto e' '' (libero), [bot] o

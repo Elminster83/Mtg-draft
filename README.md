@@ -26,6 +26,15 @@ App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gath
 8. Ognuno strappa la sua bustina e sceglie. La bustina passa al vicino solo dopo la sua scelta: se il vicino ci mette di piu', compare "In attesa che ... scelga".
 9. Se l'app si chiude si rientra dalla pagina dell'espansione (sotto "I tuoi draft") o riscrivendo il codice. Alla fine ognuno costruisce il suo mazzo come nel draft contro i bot.
 
+### Mazzo convalidato e torneo
+
+1. Finito il draft, ognuno costruisce il mazzo (restano mazzo automatico e terre automatiche) e tocca **"Convalida mazzo"** (almeno 40 carte). Il mazzo si blocca; finche' il torneo non inizia si puo' sbloccare con "Sblocca e modifica".
+2. "Vai al torneo" mostra chi ha gia' convalidato. I bot non giocano le partite: il torneo e' solo tra i giocatori veri (almeno 2).
+3. L'amministratore sceglie il formato: **svizzera** (come nei negozi, consigliata da 5 giocatori in su), **tutti contro tutti** (consigliato fino a 4) o **eliminazione diretta**. Poi tocca "Sorteggia gli abbinamenti e inizia".
+4. Ogni incontro e' al meglio delle 3. Ognuno segna il risultato della sua partita ("Marco vince 2-1"); l'amministratore lo vede arrivare e puo' correggerlo toccando l'incontro.
+5. Classifica come nei tornei ufficiali: 3 punti a vittoria, 1 a pareggio; a pari punti contano la percentuale di vittorie degli avversari, poi le partite vinte. Con un numero dispari di giocatori uno riposa a turno (vale una vittoria 2-0).
+6. Finito un turno l'amministratore sorteggia il successivo; alla fine l'app mostra il vincitore.
+
 Il draft online usa Firebase (piano gratuito): accesso anonimo, niente registrazione. Vedi "Configurare Firebase" piu' sotto.
 
 I bot scelgono per rarita' (mitica > rara > non comune > comune) e, dopo le prime 4 scelte, preferiscono i loro due colori principali, con un po' di casualita'.
@@ -147,8 +156,8 @@ Fonti: [Collecting Reality Fracture](https://magic.wizards.com/en/news/feature/c
 1. ~~Draft locale contro i bot~~ (fatto).
 2. ~~Draft online con gli amici~~ (fatto).
 3. ~~Stanza con amministratore, tavolo, lobby e profilo~~ (fatto).
-4. Mazzo obbligatorio con convalida prima del torneo.
-5. Torneo: abbinamenti (svizzera, tutti contro tutti, eliminazione diretta), meglio delle 3, classifica.
+4. ~~Mazzo obbligatorio con convalida prima del torneo~~ (fatto).
+5. ~~Torneo: abbinamenti (svizzera, tutti contro tutti, eliminazione diretta), meglio delle 3, classifica~~ (fatto).
 6. Tavolo di gioco 1 contro 1 su due dispositivi, tutto manuale (pesca, scry, sorveglia, tap, segnalini, punti vita, cimitero, esilio).
 7. Altre espansioni.
 
