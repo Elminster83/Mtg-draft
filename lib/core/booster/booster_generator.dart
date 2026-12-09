@@ -22,7 +22,12 @@ class BoosterGenerator {
     // Evita doppioni della stessa carta nelle posizioni non foil.
     final used = <String>{};
 
-    for (final slot in definition.slots) {
+    final variants = definition.variants;
+    final slots = variants.isEmpty
+        ? definition.slots
+        : _pickVariant(variants).slots;
+
+    for (final slot in slots) {
       if (slot.type == SlotType.echoedPairs) {
         cards.addAll(_echoedPairs(slot, used));
         continue;
@@ -36,7 +41,8 @@ class BoosterGenerator {
           throw StateError(
               'Nessuna carta disponibile per "${outcome.pool}" (${slot.label})');
         }
-        final card = _pickCard(candidates, foil ? const {} : used);
+        final card = _pickCard(candidates, foil ? const {} : used,
+            weights: pool.weights(poolName));
         if (!foil) used.add(card.name);
         cards.add(PackCard(
             card: card, slotLabel: slot.label, foil: foil, pool: poolName));
@@ -141,7 +147,32 @@ class BoosterGenerator {
     return outcomes.last;
   }
 
-  MtgCard _pickCard(List<MtgCard> candidates, Set<String> exclude) {
+  PackVariant _pickVariant(List<PackVariant> variants) {
+    final total = variants.fold<double>(0, (sum, v) => sum + v.weight);
+    var roll = _random.nextDouble() * total;
+    for (final v in variants) {
+      roll -= v.weight;
+      if (roll < 0) return v;
+    }
+    return variants.last;
+  }
+
+  MtgCard _pickCard(List<MtgCard> candidates, Set<String> exclude, {List<double>? weights}) {
+    if (weights != null && weights.length == candidates.length) {
+      var total = 0.0;
+      for (var i = 0; i < candidates.length; i++) {
+        if (!exclude.contains(candidates[i].name)) total += weights[i];
+      }
+      final skip = total > 0;
+      if (!skip) total = weights.fold(0, (a, b) => a + b);
+      var roll = _random.nextDouble() * total;
+      for (var i = 0; i < candidates.length; i++) {
+        if (skip && exclude.contains(candidates[i].name)) continue;
+        roll -= weights[i];
+        if (roll < 0) return candidates[i];
+      }
+      return candidates.last;
+    }
     final available = exclude.isEmpty
         ? candidates
         : candidates.where((c) => !exclude.contains(c.name)).toList();

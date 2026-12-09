@@ -139,7 +139,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
       builder: (_) => AllSetsScreen(repository: widget.repository, pick: true),
     ));
     if (set == null || !mounted) return;
-    setState(() => _extraSet = set);
+    // Composizione reale della bustina (MTGJSON) prima di preparare le carte.
+    final real = await widget.repository.withRealBooster(set);
+    if (!mounted) return;
+    setState(() => _extraSet = real);
     if (set.code != room.setCode) _write(() => service.updateSettings(room, setCode: set.code));
   }
 

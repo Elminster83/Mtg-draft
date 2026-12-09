@@ -30,7 +30,7 @@ Widget packPhoto(SetDefinition set, Widget fallback) {
     placeholder: (_, _) => fallback,
     errorWidget: (_, _, _) => fallback,
     imageBuilder: (_, provider) => crop == null || crop.length != 4
-        ? Image(image: provider, fit: BoxFit.contain)
+        ? Image(image: provider, fit: set.packImageFill ? BoxFit.fill : BoxFit.contain)
         : _Cropped(crop: crop, child: Image(image: provider, fit: BoxFit.fill)),
   );
 }

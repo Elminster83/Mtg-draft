@@ -35,7 +35,13 @@ class PoolFilter {
     this.basic,
     this.fullArt,
     this.fallback,
+    this.ids,
   });
+
+  /// Se presente, il pool e' esattamente questo elenco di carte (id Scryfall
+  /// -> peso), come nei fogli di stampa di MTGJSON; gli altri filtri e la
+  /// sorgente vengono ignorati.
+  final Map<String, double>? ids;
 
   final String name;
 
@@ -63,6 +69,7 @@ class PoolFilter {
       basic: json['basic'] as bool?,
       fullArt: json['fullArt'] as bool?,
       fallback: json['fallback'] as String?,
+      ids: (json['ids'] as Map?)?.map((k, v) => MapEntry(k as String, (v as num).toDouble())),
     );
   }
 }
@@ -128,6 +135,22 @@ class SlotDefinition {
       );
 }
 
+/// Una delle possibili composizioni della bustina, con il suo peso (alcune
+/// bustine hanno per esempio una foil al posto di una comune).
+class PackVariant {
+  const PackVariant({required this.weight, required this.slots});
+
+  final double weight;
+  final List<SlotDefinition> slots;
+
+  factory PackVariant.fromJson(Map<String, dynamic> json) => PackVariant(
+        weight: (json['weight'] as num).toDouble(),
+        slots: (json['slots'] as List? ?? const [])
+            .map((s) => SlotDefinition.fromJson(s as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
 /// Descrizione completa di un'espansione: da dove scaricare le carte e
 /// come e' fatta una Play Booster. Ogni set e' un file JSON in `assets/sets/`.
 class SetDefinition {
@@ -146,9 +169,25 @@ class SetDefinition {
     this.packImageUrl,
     this.packAspectRatio = 0.5,
     this.packImageCrop,
+    this.packImageFill = false,
     this.generic = false,
     this.symbolUrl,
+    this.variants = const [],
+    this.recipeSource = '',
   });
+
+  /// Composizioni alternative della bustina: se ci sono, se ne estrae una per
+  /// bustina secondo il peso e [slots] non si usa.
+  final List<PackVariant> variants;
+
+  /// Da dove viene la composizione ('' = file dell'app, 'mtgjson', 'standard').
+  final String recipeSource;
+
+  /// Gli slot di una bustina tipica (la composizione piu' frequente).
+  List<SlotDefinition> get typicalSlots {
+    if (variants.isEmpty) return slots;
+    return variants.reduce((a, b) => b.weight > a.weight ? b : a).slots;
+  }
 
   /// Simbolo dell'espansione (SVG), disegnato sulla bustina se manca la foto.
   final String? symbolUrl;
@@ -184,9 +223,13 @@ class SetDefinition {
   /// basso]: serve quando la foto ha margini bianchi attorno alla bustina.
   final List<double>? packImageCrop;
 
+  /// La foto e' gia' ritagliata sulla bustina: la si allarga a tutto lo
+  /// spazio invece di lasciare i bordi.
+  final bool packImageFill;
+
   /// Carte Magic in una bustina (senza token).
   int get cardsPerPack =>
-      slots.where((s) => !s.token).fold(0, (n, s) => n + s.count);
+      typicalSlots.where((s) => !s.token).fold(0, (n, s) => n + s.count);
 
   /// "Play Booster" dal 2024, "Booster" per i set precedenti.
   String get boosterName =>
@@ -228,7 +271,13 @@ class SetDefinition {
       packImageUrl: art['imageUrl'] as String?,
       packAspectRatio: (art['aspectRatio'] as num?)?.toDouble() ?? 0.5,
       generic: json['generic'] as bool? ?? false,
+      recipeSource: json['recipeSource'] as String? ?? '',
+      variants: [
+        for (final v in json['variants'] as List? ?? const [])
+          PackVariant.fromJson(v as Map<String, dynamic>),
+      ],
       symbolUrl: art['symbolUrl'] as String?,
+      packImageFill: art['fill'] as bool? ?? false,
       packImageCrop: (art['crop'] as List?)?.map((v) => (v as num).toDouble()).toList(),
     );
   }
