@@ -8,6 +8,8 @@ import '../../core/models/booster_pack.dart';
 import '../../core/models/mtg_card.dart';
 import '../../core/sets/set_definition.dart';
 import '../../data/drafts/draft_store.dart';
+import '../../data/online/room_service.dart';
+import '../tournament/tournament_screen.dart';
 import 'playtest_screen.dart';
 import 'widgets/pool_grid.dart';
 
@@ -49,6 +51,10 @@ class DeckBuilderScreen extends StatefulWidget {
 
 class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
   late LimitedDeck _deck;
+  bool _busy = false;
+
+  bool get _validated => widget.saved.deckValidated;
+  String? get _room => widget.saved.roomCode;
 
   @override
   void initState() {
@@ -60,7 +66,66 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
             basics: s.deckBasics)
         : LimitedDeck.auto(s.pool);
     _persist();
+    // Se il mazzo era gia' convalidato lo si ricomunica alla stanza (nel
+    // caso l'invio precedente non fosse arrivato).
+    if (_validated && _room != null) _sendDeck(true);
   }
+
+  Future<void> _sendDeck(bool ready) async {
+    final service = RoomService.instance;
+    final room = _room;
+    if (service == null || room == null) return;
+    await service.setDeck(room, ready: ready, size: _deck.size, list: ready ? _deck.toText() : '');
+  }
+
+  Future<void> _validate() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Convalidi il mazzo?'),
+        content: Text('Il mazzo ha ${_deck.size} carte (${_deck.landCount} terre). '
+            'Dopo la convalida non si modifica piu\'. Finche\' il torneo non inizia puoi ancora sbloccarlo.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Non ancora')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Convalida')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _setValidated(true);
+  }
+
+  Future<void> _unlock() async {
+    final service = RoomService.instance;
+    final room = _room;
+    if (service != null && room != null) {
+      final current = await service.watchRoom(room).first;
+      if (current?.tournament != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Il torneo e\' gia\' iniziato: il mazzo non si puo\' piu\' cambiare.')));
+        }
+        return;
+      }
+    }
+    await _setValidated(false);
+  }
+
+  Future<void> _setValidated(bool value) async {
+    setState(() => _busy = true);
+    try {
+      await _sendDeck(value);
+      widget.saved.deckValidated = value;
+    } on RoomException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _openTournament() => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => TournamentScreen(code: _room!),
+      ));
 
   @override
   void setState(VoidCallback fn) {
@@ -145,12 +210,12 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     FilledButton.tonalIcon(
-                      onPressed: () => setState(() => _deck = LimitedDeck.auto(widget.pool)),
+                      onPressed: _validated ? null : () => setState(() => _deck = LimitedDeck.auto(widget.pool)),
                       icon: const Icon(Icons.auto_fix_high),
                       label: const Text('Mazzo automatico'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: () => setState(_deck.suggestBasics),
+                      onPressed: _validated ? null : () => setState(_deck.suggestBasics),
                       icon: const Icon(Icons.landscape),
                       label: const Text('Terre automatiche'),
                     ),
@@ -160,9 +225,14 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
                       label: const Text('Prova il mazzo'),
                     ),
                   ]),
+                  const SizedBox(height: 12),
+                  _validationCard(theme, ok),
                   const SizedBox(height: 4),
-                  Text('Tocca una carta per spostarla tra mazzo e panchina. '
-                      'Tieni premuto per vederla grande.',
+                  Text(
+                      _validated
+                          ? 'Tieni premuto una carta per vederla grande.'
+                          : 'Tocca una carta per spostarla tra mazzo e panchina. '
+                              'Tieni premuto per vederla grande.',
                       style: theme.textTheme.bodySmall),
                 ],
               ),
@@ -176,7 +246,7 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
                 title: Text(_landLabels[c]!),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(
-                    onPressed: _deck.basics[c]! > 0
+                    onPressed: !_validated && _deck.basics[c]! > 0
                         ? () => setState(() => _deck.basics[c] = _deck.basics[c]! - 1)
                         : null,
                     icon: const Icon(Icons.remove_circle_outline),
@@ -187,7 +257,8 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
                         textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
                   ),
                   IconButton(
-                    onPressed: () => setState(() => _deck.basics[c] = _deck.basics[c]! + 1),
+                    onPressed:
+                        _validated ? null : () => setState(() => _deck.basics[c] = _deck.basics[c]! + 1),
                     icon: const Icon(Icons.add_circle_outline),
                   ),
                 ]),
@@ -196,23 +267,81 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
           _header('Nel mazzo (${main.length} carte + ${_deck.basicCount} terre base)'),
           PoolSliverGrid(
             cards: [for (final i in main) widget.pool[i]],
-            onTap: (pos) => setState(() => _deck.toggle(main[pos])),
+            onTap: (pos) {
+              if (!_validated) setState(() => _deck.toggle(main[pos]));
+            },
           ),
           _header('Panchina (${side.length})'),
           PoolSliverGrid(
             cards: [for (final i in side) widget.pool[i]],
-            onTap: (pos) => setState(() => _deck.toggle(side[pos])),
+            onTap: (pos) {
+              if (!_validated) setState(() => _deck.toggle(side[pos]));
+            },
           ),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Prossimamente: il draft con gli amici.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
+      ),
+    );
+  }
+
+  Widget _validationCard(ThemeData theme, bool sizeOk) {
+    if (!_validated) {
+      return Card(
+        color: theme.colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                sizeOk
+                    ? 'Quando il mazzo ti convince, convalidalo: serve per passare al torneo.'
+                    : 'Servono almeno ${LimitedDeck.targetSize} carte (terre base comprese) per convalidare.',
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('validate-deck'),
+                onPressed: sizeOk && !_busy ? _validate : null,
+                icon: const Icon(Icons.verified),
+                label: const Text('Convalida mazzo'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Card(
+      color: Colors.green.shade900,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(children: [
+              Icon(Icons.verified, color: Colors.greenAccent),
+              SizedBox(width: 8),
+              Expanded(child: Text('Mazzo convalidato', style: TextStyle(fontWeight: FontWeight.bold))),
+            ]),
+            const SizedBox(height: 4),
+            Text(_room != null
+                ? 'Ora vai al torneo: quando tutti hanno convalidato, l\'amministratore sorteggia gli abbinamenti.'
+                : 'Il torneo si gioca nelle stanze con gli amici: creane una dalla schermata iniziale.'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (_room != null)
+                FilledButton.icon(
+                  onPressed: _openTournament,
+                  icon: const Icon(Icons.emoji_events),
+                  label: const Text('Vai al torneo'),
+                ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _unlock,
+                icon: const Icon(Icons.lock_open),
+                label: const Text('Sblocca e modifica'),
+              ),
+            ]),
+          ],
+        ),
       ),
     );
   }

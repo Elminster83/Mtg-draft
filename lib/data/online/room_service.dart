@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import '../../core/models/booster_pack.dart';
 import '../../core/online/online_models.dart';
 import '../../core/profile/user_profile.dart';
+import '../../core/tournament/tournament.dart';
 import 'firebase_config.dart';
 
 /// Errore da mostrare all'utente cosi' com'e'.
@@ -189,6 +190,9 @@ class RoomService {
               avatar: d.data()['avatar'] as String? ?? '',
               readyVersion: (d.data()['ready'] as num?)?.toInt() ?? -1,
               lastSeen: (d.data()['lastSeen'] as Timestamp?)?.toDate(),
+              deckReady: d.data()['deckReady'] as bool? ?? false,
+              deckSize: (d.data()['deckSize'] as num?)?.toInt() ?? 0,
+              report: ResultReport.fromJson(d.data()['report']),
               joinedAt: (d.data()['joinedAt'] as Timestamp?)?.toDate() ??
                   DateTime.now().add(const Duration(days: 1)),
             ),
@@ -257,6 +261,39 @@ class RoomService {
     });
     try {
       await batch.commit();
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// Mazzo convalidato (o di nuovo in modifica) dopo il draft. La lista
+  /// serve all'amministratore e, piu' avanti, alla partita.
+  Future<void> setDeck(String code, {required bool ready, int size = 0, String list = ''}) async {
+    final uid = await signIn();
+    try {
+      await _rooms.doc(code).collection('players').doc(uid).set(
+        {'deckReady': ready, 'deckSize': size, 'deckList': list},
+        SetOptions(merge: true),
+      );
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// L'amministratore salva il torneo (avvio, risultati, nuovo turno).
+  Future<void> saveTournament(String code, Tournament? tournament) async {
+    try {
+      await _rooms.doc(code).update({'tournament': tournament?.toJson() ?? FieldValue.delete()});
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// Un giocatore segna il risultato del suo incontro.
+  Future<void> reportResult(String code, ResultReport report) async {
+    final uid = await signIn();
+    try {
+      await _rooms.doc(code).collection('players').doc(uid).update({'report': report.toJson()});
     } on FirebaseException catch (e) {
       throw RoomException(_explain(e));
     }

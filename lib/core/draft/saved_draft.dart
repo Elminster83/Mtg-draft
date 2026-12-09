@@ -19,6 +19,7 @@ class SavedDraft {
     Set<int>? deckMain,
     Map<String, int>? deckBasics,
     this.deckBuilt = false,
+    this.deckValidated = false,
     this.roomCode,
   })  : picks = picks ?? [],
         pool = pool ?? [],
@@ -52,6 +53,9 @@ class SavedDraft {
   /// false finche' il mazzo non e' mai stato costruito (si propone quello automatico).
   bool deckBuilt;
 
+  /// Mazzo convalidato: non si modifica piu' (salvo sbloccarlo prima del torneo).
+  bool deckValidated;
+
   Map<String, dynamic> toJson() => {
         'version': 1,
         'id': id,
@@ -67,6 +71,7 @@ class SavedDraft {
         ],
         'finished': finished,
         'deckBuilt': deckBuilt,
+        'deckValidated': deckValidated,
         'deckMain': deckMain.toList()..sort(),
         'deckBasics': deckBasics,
         if (roomCode != null) 'room': roomCode,
@@ -91,6 +96,7 @@ class SavedDraft {
         ],
         finished: json['finished'] as bool? ?? false,
         deckBuilt: json['deckBuilt'] as bool? ?? false,
+        deckValidated: json['deckValidated'] as bool? ?? false,
         deckMain: {...List<int>.from(json['deckMain'] as List? ?? const [])},
         deckBasics: Map<String, int>.from(json['deckBasics'] as Map? ?? const {}),
         roomCode: json['room'] as String?,
