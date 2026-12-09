@@ -30,6 +30,9 @@ class SetScreen extends StatefulWidget {
 }
 
 class _SetScreenState extends State<SetScreen> {
+  /// Il set, eventualmente con la composizione reale di MTGJSON al posto di
+  /// quella standard.
+  late SetDefinition _set = widget.set;
   CardPool? _pool;
   String? _status;
   String? _error;
@@ -46,7 +49,7 @@ class _SetScreenState extends State<SetScreen> {
   Future<void> _loadSaved() async {
     final store = widget.drafts;
     if (store == null) return;
-    final list = await store.list(setCode: widget.set.code);
+    final list = await store.list(setCode: _set.code);
     if (mounted) setState(() => _saved = list);
   }
 
@@ -60,7 +63,7 @@ class _SetScreenState extends State<SetScreen> {
     final pool = _pool;
     if (saved.finished) {
       _push(DeckBuilderScreen(
-          set: widget.set, saved: saved, store: widget.drafts, cardPool: pool));
+          set: _set, saved: saved, store: widget.drafts, cardPool: pool));
       return;
     }
     if (saved.isOnline) {
@@ -77,7 +80,7 @@ class _SetScreenState extends State<SetScreen> {
         saved.picks,
       );
       _push(DraftScreen(
-          set: widget.set, draft: draft, saved: saved, store: widget.drafts, cardPool: pool));
+          set: _set, draft: draft, saved: saved, store: widget.drafts, cardPool: pool));
     } catch (_) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Impossibile riprendere questo draft: i dati delle carte sono cambiati.')));
@@ -113,11 +116,16 @@ class _SetScreenState extends State<SetScreen> {
       _status = forceDownload ? 'Aggiorno i dati da Scryfall...' : 'Carico le carte...';
     });
     try {
+      if (_set.generic) {
+        setState(() => _status = 'Cerco la composizione reale della bustina...');
+        final real = await widget.repository.withRealBooster(_set);
+        if (mounted) setState(() => _set = real);
+      }
       if (forceDownload) {
-        await widget.repository.download(widget.set,
+        await widget.repository.download(_set,
             onProgress: (m) => setState(() => _status = m));
       }
-      final pool = await widget.repository.loadPool(widget.set,
+      final pool = await widget.repository.loadPool(_set,
           onProgress: (m) => setState(() => _status = m));
       setState(() => _pool = pool);
     } catch (e) {
@@ -154,19 +162,19 @@ class _SetScreenState extends State<SetScreen> {
     final packs = BoosterGenerator(pool).generateMany(DraftFormat.sealed.packsPerPlayer);
     final saved = Sealed.newSaved(
       id: 'sealed-${now.millisecondsSinceEpoch}',
-      set: widget.set,
+      set: _set,
       packs: packs,
       seed: now.millisecondsSinceEpoch & 0x7fffffff,
     );
     widget.drafts?.save(saved);
     _push(Sealed.openingScreen(
-        set: widget.set, packs: packs, saved: saved, store: widget.drafts, cardPool: pool));
+        set: _set, packs: packs, saved: saved, store: widget.drafts, cardPool: pool));
   }
 
   void _open(int count) {
     final packs = BoosterGenerator(_pool!).generateMany(count);
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PackOpeningScreen(set: widget.set, packs: packs),
+      builder: (_) => PackOpeningScreen(set: _set, packs: packs),
     ));
   }
 
@@ -175,7 +183,7 @@ class _SetScreenState extends State<SetScreen> {
     final pool = _pool;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.set.name),
+        title: Text(_set.name),
         actions: [
           IconButton(
             tooltip: 'Aggiorna dati carte',
@@ -204,12 +212,21 @@ class _SetScreenState extends State<SetScreen> {
                 ]),
               ),
             ),
-          if (widget.set.generic)
+          if (_set.recipeSource == 'mtgjson')
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.verified_outlined),
+                title: const Text('Bustina reale'),
+                subtitle: Text('Composizione della bustina originale (${_set.cardsPerPack} carte), '
+                    'da MTGJSON.'),
+              ),
+            ),
+          if (_set.generic)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.info_outline),
                 title: const Text('Bustina standard'),
-                subtitle: Text('Composizione calcolata dalle rarita\' (${widget.set.cardsPerPack} carte): '
+                subtitle: Text('Composizione calcolata dalle rarita\' (${_set.cardsPerPack} carte): '
                     'per i set piu\' vecchi la bustina vera poteva essere un po\' diversa.'),
               ),
             ),
@@ -230,7 +247,7 @@ class _SetScreenState extends State<SetScreen> {
               onPressed: _busy
                   ? null
                   : () => _push(
-                      DraftSetupScreen(set: widget.set, pool: pool, store: widget.drafts)),
+                      DraftSetupScreen(set: _set, pool: pool, store: widget.drafts)),
               icon: const Icon(Icons.groups),
               label: const Text('Booster draft contro i bot'),
             ),
@@ -241,7 +258,7 @@ class _SetScreenState extends State<SetScreen> {
                   : () => _push(OnlineStartScreen(
                       repository: widget.repository,
                       drafts: widget.drafts,
-                      set: widget.set,
+                      set: _set,
                       pool: pool)),
               icon: const Icon(Icons.wifi),
               label: const Text('Crea una stanza (draft o sealed con gli amici)'),
@@ -294,7 +311,7 @@ class _SetScreenState extends State<SetScreen> {
                     leading: const Icon(Icons.info_outline, size: 18),
                     title: Text(d),
                   ),
-                for (final n in widget.set.notes)
+                for (final n in _set.notes)
                   ListTile(dense: true, title: Text(n, style: const TextStyle(fontSize: 12))),
               ],
             ),

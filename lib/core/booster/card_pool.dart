@@ -15,6 +15,12 @@ class CardPool {
 
   final SetDefinition definition;
   final Map<String, List<MtgCard>> _pools = {};
+
+  /// Pesi delle carte nei pool con elenco esplicito (stesso ordine di
+  /// [raw]); assente per i pool con estrazione uniforme.
+  final Map<String, List<double>> _weights = {};
+
+  List<double>? weights(String pool) => _weights[pool];
   final Map<Rarity, List<List<MtgCard>>> _pairs = {};
   final List<String> diagnostics = [];
 
@@ -60,7 +66,28 @@ class CardPool {
       filtered[entry.key] = cards;
     }
 
+    // Tutte le carte scaricate per id (per i pool con elenco esplicito).
+    final byId = <String, MtgCard>{
+      for (final list in cardsBySource.values)
+        for (final c in list) c.id: c,
+    };
+
     for (final filter in definition.pools.values) {
+      final ids = filter.ids;
+      if (ids != null) {
+        final cards = <MtgCard>[];
+        final w = <double>[];
+        ids.forEach((id, weight) {
+          final card = byId[id];
+          if (card != null && weight > 0) {
+            cards.add(card);
+            w.add(weight);
+          }
+        });
+        _pools[filter.name] = cards;
+        _weights[filter.name] = w;
+        continue;
+      }
       final source = filtered[filter.source] ?? const <MtgCard>[];
       final kindById = kinds[filter.source] ?? const {};
       _pools[filter.name] = source.where((card) {

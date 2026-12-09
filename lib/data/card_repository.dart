@@ -8,17 +8,21 @@ import '../core/models/mtg_card.dart';
 import '../core/sets/generic_set.dart';
 import '../core/sets/set_definition.dart';
 import '../core/sets/set_registry.dart';
+import '../core/sets/mtgjson_recipe.dart';
 import 'cache/card_cache.dart';
+import 'mtgjson/mtgjson_client.dart';
 import 'scryfall/scryfall_client.dart';
 
 /// Punto unico per ottenere le carte di un set: prima la cache locale,
 /// altrimenti Scryfall.
 class CardRepository {
-  CardRepository({required this.cache, ScryfallClient? client})
-      : _client = client ?? ScryfallClient();
+  CardRepository({required this.cache, ScryfallClient? client, MtgjsonClient? mtgjson})
+      : _client = client ?? ScryfallClient(),
+        _mtgjson = mtgjson ?? MtgjsonClient();
 
   final CardCache cache;
   final ScryfallClient _client;
+  final MtgjsonClient _mtgjson;
 
   List<ScryfallSetInfo>? _catalog;
 
@@ -70,7 +74,41 @@ class CardRepository {
     final curated = (await SetRegistry.loadAll()).where((s) => s.code == code).firstOrNull;
     if (curated != null) return curated;
     final info = (await catalog()).where((s) => s.code == code).firstOrNull;
-    return info == null ? null : GenericSet.build(info);
+    return info == null ? null : withRealBooster(GenericSet.build(info));
+  }
+
+  File _recipeFile(String code) => File('${cache.directory.path}/recipe_$code.json');
+
+  /// Per un set con la bustina standard prova a usare la composizione reale
+  /// di MTGJSON (e la foto della bustina). La ricetta si salva sul telefono;
+  /// se MTGJSON non la ha, si riprova dopo un mese. Senza internet si resta
+  /// con la bustina standard.
+  Future<SetDefinition> withRealBooster(SetDefinition set) async {
+    if (!set.generic) return set;
+    final file = _recipeFile(set.code);
+    if (await file.exists()) {
+      try {
+        final json = jsonDecode(await file.readAsString());
+        if (json is Map<String, dynamic> && json['code'] == set.code) {
+          return SetDefinition.fromJson(json);
+        }
+        final age = DateTime.now().difference(await file.lastModified());
+        if (age < const Duration(days: 30)) return set;
+      } catch (_) {
+        // File rovinato: si riscarica.
+      }
+    }
+    try {
+      final info = (await catalog()).where((s) => s.code == set.code).firstOrNull;
+      if (info == null) return set;
+      final data = await _mtgjson.set(set.code);
+      final json = data == null ? null : MtgjsonRecipe.toSetJson(data, info);
+      await cache.directory.create(recursive: true);
+      await file.writeAsString(jsonEncode(json ?? {'code': null, 'none': set.code}));
+      return json == null ? set : SetDefinition.fromJson(json);
+    } catch (_) {
+      return set;
+    }
   }
 
   Future<bool> isDownloaded(SetDefinition set) => cache.has(set.code);
