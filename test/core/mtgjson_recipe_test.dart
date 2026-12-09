@@ -7,6 +7,7 @@ import 'package:mtg_draft/core/models/mtg_card.dart';
 import 'package:mtg_draft/core/sets/generic_set.dart';
 import 'package:mtg_draft/core/sets/mtgjson_recipe.dart';
 import 'package:mtg_draft/core/sets/set_definition.dart';
+import 'package:mtg_draft/data/mtgjson/mtgjson_client.dart';
 
 import '../helpers/fake_set.dart';
 
@@ -133,5 +134,38 @@ void main() {
           },
         }, info),
         isNull);
+  });
+
+  test('foto delle bustine dall\'elenco dei set: preferisce Play e Draft, mai Collector', () {
+    Map<String, dynamic> pack(String subtype, String? id) => {
+          'category': 'booster_pack',
+          'subtype': subtype,
+          'identifiers': {'tcgplayerProductId': ?id},
+        };
+    final result = MtgjsonClient.packProductsFromSetList({
+      'data': [
+        {
+          'code': 'NEO',
+          'sealedProduct': [pack('collector', '1'), pack('set', '2'), pack('draft', '3')],
+        },
+        {
+          'code': 'CON_',
+          'sealedProduct': [pack('default', '4')],
+        },
+        {
+          'code': 'SLD',
+          'sealedProduct': [pack('collector', '5'), {'category': 'box', 'identifiers': {'tcgplayerProductId': '6'}}],
+        },
+        {'code': 'LEA', 'sealedProduct': [pack('default', null)]},
+      ],
+    });
+    expect(result, {'neo': '3', 'con': '4'});
+  });
+
+  test('un set con la bustina standard mostra la foto se c\'e\'', () {
+    final def = GenericSet.build(info, packImageUrl: 'https://example.com/p.jpg');
+    expect(def.packImageUrl, 'https://example.com/p.jpg');
+    expect(def.packImageFill, isTrue);
+    expect(GenericSet.build(info).packImageUrl, isNull);
   });
 }

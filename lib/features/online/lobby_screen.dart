@@ -11,7 +11,6 @@ import '../../core/draft/draft_rules.dart';
 import '../../core/draft/local_draft.dart';
 import '../../core/online/online_models.dart';
 import '../../core/sets/set_definition.dart';
-import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../../data/online/room_service.dart';
@@ -78,7 +77,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void initState() {
     super.initState();
     _pool = widget.pool;
-    SetRegistry.loadAll().then((sets) {
+    widget.repository.latestSets().then((sets) {
       if (mounted) setState(() => _sets = sets);
       _maybeLoadPool();
       _resolveSet();

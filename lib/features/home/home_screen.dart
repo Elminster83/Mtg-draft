@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/sets/set_definition.dart';
-import '../../core/sets/set_registry.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../online/online_start_screen.dart';
@@ -29,7 +28,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final Future<List<SetDefinition>> _sets = SetRegistry.loadAll();
+  late final Future<List<SetDefinition>> _sets = widget.repository.latestSets();
 
   CardRepository get repository => widget.repository;
 
@@ -89,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Espansioni', style: Theme.of(context).textTheme.titleMedium),
+              Text('Ultime uscite', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
               for (final set in sets)
                 Card(
@@ -102,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         children: [
-                          _PackThumbnail(set: set),
+                          PackThumbnail(set: set),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -125,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.travel_explore),
                   title: const Text('Tutte le espansioni di Magic'),
-                  subtitle: const Text('Cerca qualsiasi set uscito in bustine, dal 1993 a oggi'),
+                  subtitle: const Text('Scorri o cerca qualsiasi set uscito in bustine, dal 1993 a oggi'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => AllSetsScreen(repository: repository, drafts: widget.drafts),
@@ -142,33 +141,6 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-/// Miniatura della bustina: la foto ufficiale, o un riquadro nei colori del set.
-class _PackThumbnail extends StatelessWidget {
-  const _PackThumbnail({required this.set});
-
-  final SetDefinition set;
-
-  @override
-  Widget build(BuildContext context) {
-    const height = 96.0;
-    final fallback = Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(set.primaryColor), Color(set.secondaryColor)],
-        ),
-      ),
-    );
-    return SizedBox(
-      height: height,
-      width: height * set.packAspectRatio,
-      child: packPhoto(set, fallback),
     );
   }
 }
