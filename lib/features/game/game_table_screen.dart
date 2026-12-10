@@ -16,6 +16,7 @@ class GameTableScreen extends StatefulWidget {
   const GameTableScreen({
     super.key,
     required this.code,
+    required this.tournamentId,
     required this.match,
     required this.me,
     required this.names,
@@ -23,6 +24,7 @@ class GameTableScreen extends StatefulWidget {
   });
 
   final String code;
+  final String tournamentId;
   final TournamentMatch match;
   final String me;
   final Map<String, String> names;
@@ -38,7 +40,7 @@ class GameTableScreen extends StatefulWidget {
 class _GameTableScreenState extends State<GameTableScreen> {
   RoomService get service => RoomService.instance!;
 
-  String get _id => RoomService.matchId(widget.match.round, widget.match.table);
+  String get _id => RoomService.matchId(widget.tournamentId, widget.match.round, widget.match.table);
   String get _opponent => widget.match.opponentOf(widget.me);
 
   MatchState? _match;

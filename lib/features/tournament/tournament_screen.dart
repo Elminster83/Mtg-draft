@@ -129,19 +129,20 @@ class _TournamentScreenState extends State<TournamentScreen> {
     final m = t.matchOf(uid);
     if (m == null || m.done || m.isBye) return;
     try {
-      final board = await service.loadBoard(widget.code, RoomService.matchId(m.round, m.table));
-      if (board != null && mounted && ModalRoute.of(context)?.isCurrent == true) _openGame(m);
+      final board = await service.loadBoard(widget.code, RoomService.matchId(t.id, m.round, m.table));
+      if (board != null && mounted && ModalRoute.of(context)?.isCurrent == true) _openGame(t, m);
     } catch (_) {
       // Senza rete si resta sul torneo.
     }
   }
 
-  void _openGame(TournamentMatch m) {
+  void _openGame(Tournament t, TournamentMatch m) {
     final uid = _uid;
     if (uid == null) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => GameTableScreen(
         code: widget.code,
+        tournamentId: t.id,
         match: m,
         me: uid,
         names: {m.a: _name(m.a), m.b: _name(m.b)},
@@ -432,7 +433,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   child: FilledButton.icon(
                     key: const Key('open-game'),
                     style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
-                    onPressed: () => _openGame(m),
+                    onPressed: () => _openGame(t, m),
                     icon: const Icon(Icons.style),
                     label: const Text('Gioca sul tavolo dell\'app'),
                   ),

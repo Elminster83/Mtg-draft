@@ -130,6 +130,7 @@ class Tournament {
     List<TournamentMatch>? matches,
     int? totalRounds,
     Iterable<String> dropped = const [],
+    this.id = '',
   })  : players = List.unmodifiable(players),
         dropped = {...dropped},
         matches = matches ?? [],
@@ -137,12 +138,20 @@ class Tournament {
 
   /// Crea il torneo: l'ordine dei giocatori si mescola e si abbina il primo turno.
   factory Tournament.start(TournamentFormat format, List<String> players, Random random) {
-    final t = Tournament(format: format, players: List.of(players)..shuffle(random));
+    final t = Tournament(
+      format: format,
+      players: List.of(players)..shuffle(random),
+      id: List.generate(6, (_) => 'abcdefghijkmnpqrstuvwxyz23456789'[random.nextInt(32)]).join(),
+    );
     t.pairNextRound(random);
     return t;
   }
 
   final TournamentFormat format;
+
+  /// Distingue un torneo da quello ricominciato: le partite sul tavolo
+  /// dell'app sono legate al torneo. '' per i tornei delle versioni vecchie.
+  final String id;
 
   /// In ordine di sorteggio.
   final List<String> players;
@@ -376,6 +385,7 @@ class Tournament {
 
   Map<String, dynamic> toJson() => {
         'format': format.name,
+        if (id.isNotEmpty) 'id': id,
         'players': players,
         'totalRounds': totalRounds,
         'matches': [for (final m in matches) m.toJson()],
@@ -387,6 +397,7 @@ class Tournament {
         players: List<String>.from(json['players'] as List? ?? const []),
         totalRounds: (json['totalRounds'] as num?)?.toInt(),
         dropped: List<String>.from(json['dropped'] as List? ?? const []),
+        id: json['id'] as String? ?? '',
         matches: [
           for (final m in (json['matches'] as List? ?? const []))
             TournamentMatch.fromJson(Map<String, dynamic>.from(m as Map)),

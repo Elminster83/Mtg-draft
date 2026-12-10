@@ -362,7 +362,9 @@ class RoomService {
   // - `.../games/{incontro}/secret/{uid}`: tutto il proprio lato, mano e
   //   grimorio compresi; lo legge solo il proprietario
 
-  static String matchId(int round, int table) => 'r$round-t$table';
+  /// Id dell'incontro sul tavolo di gioco: torneo, turno e tavolo.
+  static String matchId(String tournamentId, int round, int table) =>
+      '${tournamentId.isEmpty ? '' : '$tournamentId-'}r$round-t$table';
 
   DocumentReference<Map<String, dynamic>> _game(String code, String id) =>
       _rooms.doc(code).collection('games').doc(id);
