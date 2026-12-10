@@ -129,7 +129,9 @@ class Tournament {
     required List<String> players,
     List<TournamentMatch>? matches,
     int? totalRounds,
+    Iterable<String> dropped = const [],
   })  : players = List.unmodifiable(players),
+        dropped = {...dropped},
         matches = matches ?? [],
         totalRounds = totalRounds ?? roundsFor(format, players.length);
 
@@ -146,6 +148,36 @@ class Tournament {
   final List<String> players;
   final List<TournamentMatch> matches;
   final int totalRounds;
+
+  /// Chi ha abbandonato: non viene piu' abbinato e perde 0-2 gli incontri
+  /// ancora aperti. Resta in classifica.
+  final Set<String> dropped;
+
+  /// Giocatori ancora in gara.
+  List<String> get active => [for (final p in players) if (!dropped.contains(p)) p];
+
+  /// [uid] abbandona il torneo. Restituisce true se e' cambiato qualcosa.
+  bool drop(String uid) {
+    if (!players.contains(uid) || !dropped.add(uid)) return false;
+    _resolveDropped();
+    return true;
+  }
+
+  /// Gli incontri aperti di chi ha abbandonato finiscono 2-0 per l'altro.
+  void _resolveDropped() {
+    for (final m in matches) {
+      if (m.done || m.isBye) continue;
+      final outA = dropped.contains(m.a);
+      final outB = dropped.contains(m.b);
+      if (outA && outB) {
+        m.setResult(0, 0);
+      } else if (outA) {
+        m.setResult(0, 2);
+      } else if (outB) {
+        m.setResult(2, 0);
+      }
+    }
+  }
 
   static int roundsFor(TournamentFormat format, int players) {
     if (players < 2) return 0;
@@ -172,6 +204,8 @@ class Tournament {
 
   bool get isFinished {
     if (!roundComplete) return false;
+    // Sono rimasti in meno di due: non si gioca piu'.
+    if (active.length < 2) return true;
     if (format == TournamentFormat.singleElimination) {
       return roundMatches(currentRound).every((m) => m.winner.isNotEmpty) && alive.length <= 1;
     }
@@ -205,6 +239,7 @@ class Tournament {
       if (m.isBye) m.setResult(2, 0);
       matches.add(m);
     }
+    _resolveDropped();
   }
 
   bool _played(String a, String b) => matches.any((m) => m.involves(a) && m.involves(b));
@@ -215,7 +250,7 @@ class Tournament {
     final order = {for (var i = 0; i < table.length; i++) table[i].uid: i};
     // Stessi punti: ordine casuale tra loro.
     final noise = {for (final p in players) p: random.nextDouble()};
-    final sorted = List.of(players)
+    final sorted = List.of(active)
       ..sort((x, y) {
         final px = table[order[x]!].points;
         final py = table[order[y]!].points;
@@ -268,7 +303,7 @@ class Tournament {
   }
 
   List<(String, String)> _eliminationPairs() {
-    final list = List.of(alive);
+    final list = [for (final p in alive) if (!dropped.contains(p)) p];
     final pairs = <(String, String)>[];
     if (list.length.isOdd) {
       // Riposa chi non ha ancora riposato, partendo dal primo.
@@ -344,12 +379,14 @@ class Tournament {
         'players': players,
         'totalRounds': totalRounds,
         'matches': [for (final m in matches) m.toJson()],
+        if (dropped.isNotEmpty) 'dropped': dropped.toList(),
       };
 
   factory Tournament.fromJson(Map<String, dynamic> json) => Tournament(
         format: TournamentFormat.byName(json['format'] as String?),
         players: List<String>.from(json['players'] as List? ?? const []),
         totalRounds: (json['totalRounds'] as num?)?.toInt(),
+        dropped: List<String>.from(json['dropped'] as List? ?? const []),
         matches: [
           for (final m in (json['matches'] as List? ?? const []))
             TournamentMatch.fromJson(Map<String, dynamic>.from(m as Map)),

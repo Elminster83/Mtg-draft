@@ -13,9 +13,11 @@ import '../../core/online/online_models.dart';
 import '../../core/sets/set_definition.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
+import '../../data/online/online_prefs.dart';
 import '../../data/online/room_service.dart';
 import '../home/all_sets_screen.dart';
 import 'online_draft_screen.dart';
+import 'room_exit.dart';
 import 'seating_table.dart';
 
 /// Sala d'attesa della stanza, come la lobby di Arena: il tavolo con chi
@@ -26,14 +28,7 @@ import 'seating_table.dart';
 /// posti liberi e fa partire il draft quando tutti i posti sono occupati e
 /// tutti sono pronti.
 class LobbyScreen extends StatefulWidget {
-  const LobbyScreen({
-    super.key,
-    required this.code,
-    required this.repository,
-    this.drafts,
-    this.set,
-    this.pool,
-  });
+  const LobbyScreen({super.key, required this.code, required this.repository, this.drafts, this.set, this.pool});
 
   final String code;
   final CardRepository repository;
@@ -77,6 +72,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void initState() {
     super.initState();
     _pool = widget.pool;
+    ActiveRoom.instance?.save(widget.code);
     widget.repository.latestSets().then((sets) {
       if (mounted) setState(() => _sets = sets);
       _maybeLoadPool();
@@ -134,9 +130,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Future<void> _pickOtherSet(Room room) async {
-    final set = await Navigator.of(context).push<SetDefinition>(MaterialPageRoute(
-      builder: (_) => AllSetsScreen(repository: widget.repository, pick: true),
-    ));
+    final set = await Navigator.of(
+      context,
+    ).push<SetDefinition>(MaterialPageRoute(builder: (_) => AllSetsScreen(repository: widget.repository, pick: true)));
     if (set == null || !mounted) return;
     // Composizione reale della bustina (MTGJSON) prima di preparare le carte.
     final real = await widget.repository.withRealBooster(set);
@@ -148,7 +144,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   Future<void> _onRoom(Room? room) async {
     if (!mounted || _left) return;
     if (room == null) {
-      setState(() => _error = 'La stanza non esiste piu\'.');
+      ActiveRoom.instance?.clear();
+      setState(() => _error = 'La stanza non esiste piu\': l\'amministratore l\'ha chiusa.');
       return;
     }
     setState(() => _room = room);
@@ -158,14 +155,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
         setState(() => _error = 'Il draft e\' iniziato senza di te.');
         return;
       }
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => OnlineDraftScreen(
-          code: room.code,
-          repository: widget.repository,
-          drafts: widget.drafts,
-          cardPool: _pool?.definition.code == room.setCode ? _pool : null,
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => OnlineDraftScreen(
+            code: room.code,
+            repository: widget.repository,
+            drafts: widget.drafts,
+            cardPool: _pool?.definition.code == room.setCode ? _pool : null,
+          ),
         ),
-      ));
+      );
       return;
     }
     _syncSeats();
@@ -181,6 +180,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       if (inRoom) _wasIn = true;
       if (_wasIn && !inRoom && !_isHost && !_left) _kicked = true;
     });
+    if (_kicked) ActiveRoom.instance?.clear();
     _syncSeats();
   }
 
@@ -252,11 +252,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(player != null
-                  ? player.name
-                  : value == TableSeating.bot
-                      ? 'Bot al posto ${seat + 1}'
-                      : 'Posto ${seat + 1} libero'),
+              title: Text(
+                player != null
+                    ? player.name
+                    : value == TableSeating.bot
+                    ? 'Bot al posto ${seat + 1}'
+                    : 'Posto ${seat + 1} libero',
+              ),
               subtitle: player != null && player.fullName.isNotEmpty ? Text(player.fullName) : null,
             ),
             if (value.isNotEmpty)
@@ -314,7 +316,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
       final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
       final format = room.draftFormat;
       final packs = generateDraftPacks(
-          pool, DraftConfig(players: table.length, packsPerPlayer: format.packsPerPlayer, seed: seed));
+        pool,
+        DraftConfig(players: table.length, packsPerPlayer: format.packsPerPlayer, seed: seed),
+      );
       await service.startDraft(room: room, table: table, players: _players, packsBySeat: packs, seed: seed);
     } on RoomException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -334,13 +338,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   void _copy() {
     Clipboard.setData(ClipboardData(text: _inviteText));
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Invito copiato: incollalo in una chat')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invito copiato: incollalo in una chat')));
   }
 
-  Future<void> _leave() async {
+  /// Uscita esplicita: tornare indietro invece lascia il posto occupato.
+  Future<void> _abandon() async {
+    if (!await RoomExit.abandon(context, widget.code) || !mounted) return;
     _left = true;
-    if (!_isHost && !_kicked) await service.leaveRoom(widget.code);
+    Navigator.of(context).pop();
   }
 
   /// Cosa manca per partire, in parole semplici. Null se si puo' partire.
@@ -366,25 +371,29 @@ class _LobbyScreenState extends State<LobbyScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final room = _room;
-    return PopScope(
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _leave();
-      },
-      child: Scaffold(
-        appBar: AppBar(title: Text(_isHost ? 'La tua stanza' : 'Stanza ${widget.code}')),
-        body: room == null
-            ? Center(
-                child: _error == null ? const CircularProgressIndicator() : Text(_error!),
-              )
-            : _kicked
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text('L\'amministratore ti ha tolto dalla stanza.', textAlign: TextAlign.center),
-                    ),
-                  )
-                : _body(context, theme, room),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isHost ? 'La tua stanza' : 'Stanza ${widget.code}'),
+        actions: [
+          if (!_kicked)
+            TextButton.icon(
+              key: const Key('abandon-room'),
+              onPressed: _abandon,
+              icon: const Icon(Icons.logout),
+              label: Text(_isHost ? 'Chiudi' : 'Esci'),
+            ),
+        ],
       ),
+      body: room == null
+          ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
+          : _kicked
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text('L\'amministratore ti ha tolto dalla stanza.', textAlign: TextAlign.center),
+              ),
+            )
+          : _body(context, theme, room),
     );
   }
 
@@ -453,9 +462,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         items: [
                           for (final s in _sets) DropdownMenuItem(value: s.code, child: Text(s.name)),
                           if (room.hasSet && !_sets.any((s) => s.code == room.setCode))
-                            DropdownMenuItem(
-                                value: room.setCode,
-                                child: Text(set?.name ?? room.setCode.toUpperCase())),
+                            DropdownMenuItem(value: room.setCode, child: Text(set?.name ?? room.setCode.toUpperCase())),
                           const DropdownMenuItem(
                             value: _otherSet,
                             child: Text('Altra espansione (tutte quelle di Magic)...'),
@@ -502,8 +509,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
               ListTile(
                 leading: const Icon(Icons.event_seat),
                 title: const Text('Posti al tavolo'),
-                subtitle: Text('${room.totalSeats} posti · ${_players.length} '
-                    '${_players.length == 1 ? 'persona entrata' : 'persone entrate'}'),
+                subtitle: Text(
+                  '${room.totalSeats} posti · ${_players.length} '
+                  '${_players.length == 1 ? 'persona entrata' : 'persone entrate'}',
+                ),
                 trailing: _isHost
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
@@ -535,9 +544,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
         Text(
           _isHost
               ? (_selectedSeat != null
-                  ? 'Tocca il posto dove spostarlo (o lo stesso posto per annullare).'
-                  : 'Mettete i posti nello stesso ordine in cui siete seduti davvero. '
-                      'Tocca un posto per spostare un giocatore o mettere un bot.')
+                    ? 'Tocca il posto dove spostarlo (o lo stesso posto per annullare).'
+                    : 'Mettete i posti nello stesso ordine in cui siete seduti davvero. '
+                          'Tocca un posto per spostare un giocatore o mettere un bot.')
               : 'L\'amministratore decide chi siede dove.',
           style: theme.textTheme.bodySmall,
         ),
@@ -574,10 +583,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
             child: Card(
               child: ListTile(
                 leading: const Icon(Icons.compare_arrows),
-                title: Text('Passi le bustine 1 e 3 a ${_seatName(table, TableSeating.leftOf(mySeat, table.length))} '
-                    '(alla tua sinistra)'),
-                subtitle: Text('La bustina 2 a ${_seatName(table, TableSeating.rightOf(mySeat, table.length))} '
-                    '(alla tua destra)'),
+                title: Text(
+                  'Passi le bustine 1 e 3 a ${_seatName(table, TableSeating.leftOf(mySeat, table.length))} '
+                  '(alla tua sinistra)',
+                ),
+                subtitle: Text(
+                  'La bustina 2 a ${_seatName(table, TableSeating.rightOf(mySeat, table.length))} '
+                  '(alla tua destra)',
+                ),
               ),
             ),
           ),
@@ -595,9 +608,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
         if (missing != null)
           Text(missing, textAlign: TextAlign.center, style: theme.textTheme.titleSmall)
         else
-          Text('Tutti pronti!',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(color: Colors.greenAccent)),
+          Text(
+            'Tutti pronti!',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(color: Colors.greenAccent),
+          ),
         const SizedBox(height: 12),
         if (me != null && mySeat >= 0)
           me.isReady(room)
@@ -616,8 +631,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         if (_isHost) ...[
           const SizedBox(height: 8),
           if (_starting || _poolLoading != null) const LinearProgressIndicator(),
-          if (_poolLoading != null)
-            const Text('Preparo le carte dell\'espansione...', textAlign: TextAlign.center),
+          if (_poolLoading != null) const Text('Preparo le carte dell\'espansione...', textAlign: TextAlign.center),
           FilledButton.icon(
             onPressed: _starting || missing != null || !poolReady ? null : _start,
             icon: const Icon(Icons.play_arrow),

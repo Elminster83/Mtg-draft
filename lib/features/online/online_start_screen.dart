@@ -100,12 +100,14 @@ class _OnlineStartScreenState extends State<OnlineStartScreen> {
 
   void _create() => _run((service, profile) async {
         final code = await service.createRoom(profile: profile, setCode: widget.set?.code ?? '');
+        await ActiveRoom.instance?.save(code);
         if (!mounted) return;
         await _openLobby(code);
       });
 
   void _join() => _run((service, profile) async {
         final room = await service.joinRoom(_code.text, profile: profile);
+        await ActiveRoom.instance?.save(room.code);
         if (!mounted) return;
         if (room.status == RoomStatus.drafting) {
           await Navigator.of(context).push(MaterialPageRoute<void>(

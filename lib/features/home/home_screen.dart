@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/sets/set_definition.dart';
 import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
+import '../../data/online/online_prefs.dart';
+import '../../data/online/room_service.dart';
 import '../online/online_start_screen.dart';
+import '../online/room_exit.dart';
+import '../online/room_resume_screen.dart';
 import '../profile/profile_screen.dart';
 import '../pack_opening/widgets/pack_art.dart';
 import '../update/update_checker.dart';
@@ -32,12 +36,102 @@ class _HomeScreenState extends State<HomeScreen> {
 
   CardRepository get repository => widget.repository;
 
+  /// Stanza in cui si e' dentro (null se nessuna).
+  String? _activeRoom;
+
+  /// Al primo avvio si torna da soli nella stanza in corso, una volta sola.
+  static bool _autoResumed = false;
+
   @override
   void initState() {
     super.initState();
     if (widget.checkUpdates) {
       WidgetsBinding.instance.addPostFrameCallback((_) => UpdateChecker.checkAndPrompt(context));
     }
+    _loadActiveRoom(autoOpen: !_autoResumed);
+    _autoResumed = true;
+  }
+
+  Future<void> _loadActiveRoom({bool autoOpen = false}) async {
+    final store = ActiveRoom.instance;
+    if (store == null || RoomService.instance == null) return;
+    var code = await store.load();
+    // Versioni vecchie dell'app non salvavano la stanza: si riprende l'ultimo
+    // draft online recente.
+    if (code == null && await store.neverSaved) {
+      final recent = (await widget.drafts.list())
+          .where((d) => d.isOnline && DateTime.now().difference(d.createdAt) < const Duration(days: 3))
+          .firstOrNull;
+      code = recent?.roomCode;
+      if (code != null) {
+        await store.save(code);
+      } else {
+        await store.clear();
+      }
+    }
+    if (!mounted) return;
+    setState(() => _activeRoom = code);
+    if (autoOpen && code != null) _resume(code);
+  }
+
+  Future<void> _resume(String code) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => RoomResumeScreen(code: code, repository: repository, drafts: widget.drafts),
+    ));
+    await _loadActiveRoom();
+  }
+
+  /// Apre una schermata della stanza e al ritorno ricontrolla la stanza in corso.
+  Future<void> _openOnline() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => OnlineStartScreen(repository: repository, drafts: widget.drafts),
+    ));
+    await _loadActiveRoom();
+  }
+
+  Future<void> _abandon(String code) async {
+    if (await RoomExit.abandon(context, code)) await _loadActiveRoom();
+  }
+
+  Widget _activeRoomCard(BuildContext context, String code) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('active-room'),
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              const Icon(Icons.meeting_room, size: 32),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Sei nella stanza $code', style: theme.textTheme.titleMedium),
+                  const Text('Mazzo e torneo restano salvati finche\' non abbandoni.'),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _resume(code),
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Riprendi'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () => _abandon(code),
+                child: const Text('Abbandona'),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -63,6 +157,10 @@ class _HomeScreenState extends State<HomeScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (_activeRoom != null) ...[
+                _activeRoomCard(context, _activeRoom!),
+                const SizedBox(height: 16),
+              ],
               Text('Gioca con gli amici', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               Card(
@@ -71,9 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: const Text('Crea una stanza'),
                   subtitle: const Text('Sei l\'amministratore: scegli espansione, posti e chi siede dove'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => OnlineStartScreen(repository: repository, drafts: widget.drafts),
-                  )),
+                  onTap: _openOnline,
                 ),
               ),
               Card(
@@ -82,9 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: const Text('Entra in una stanza con un codice'),
                   subtitle: const Text('Un amico ti ha invitato'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => OnlineStartScreen(repository: repository, drafts: widget.drafts),
-                  )),
+                  onTap: _openOnline,
                 ),
               ),
               const SizedBox(height: 24),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/online/online_models.dart';
 import '../../core/tournament/tournament.dart';
 import '../../data/online/room_service.dart';
+import '../online/room_exit.dart';
 import '../profile/player_avatar.dart';
 
 /// Il torneo della stanza dopo il draft: chi ha convalidato il mazzo,
@@ -68,8 +69,18 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
   Map<String, RoomPlayer> get _byUid => {for (final p in _players) p.uid: p};
 
-  /// Giocatori veri del draft (i bot non giocano le partite).
-  List<String> get _humans => [for (final s in _room?.seats ?? const <String>[]) if (s.isNotEmpty) s];
+  /// Giocatori veri del draft (i bot non giocano le partite), senza chi ha
+  /// abbandonato prima del torneo.
+  List<String> get _humans => [
+        for (final s in _room?.seats ?? const <String>[])
+          if (s.isNotEmpty && !(_byUid[s]?.dropped ?? false)) s,
+      ];
+
+  /// Abbandono esplicito: e' l'unico modo per uscire dal torneo.
+  Future<void> _abandon() async {
+    if (!await RoomExit.abandon(context, widget.code) || !mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
 
   String _name(String uid) {
     if (uid.isEmpty) return 'Riposo';
@@ -191,6 +202,18 @@ class _TournamentScreenState extends State<TournamentScreen> {
         actions: [
           if (_isHost && room?.tournament != null)
             IconButton(tooltip: 'Ricomincia il torneo', onPressed: _restart, icon: const Icon(Icons.restart_alt)),
+          PopupMenuButton<String>(
+            key: const Key('tournament-menu'),
+            onSelected: (v) {
+              if (v == 'abandon') _abandon();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'abandon',
+                child: ListTile(leading: Icon(Icons.logout), title: Text('Abbandona il torneo')),
+              ),
+            ],
+          ),
         ],
       ),
       body: room == null
@@ -439,7 +462,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _name(rows[i].uid),
+                      (_room?.tournament?.dropped.contains(rows[i].uid) ?? false)
+                          ? '${_name(rows[i].uid)} (ritirato)'
+                          : _name(rows[i].uid),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: rows[i].uid == _uid ? FontWeight.bold : null,

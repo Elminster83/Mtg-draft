@@ -68,7 +68,26 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
     _persist();
     // Se il mazzo era gia' convalidato lo si ricomunica alla stanza (nel
     // caso l'invio precedente non fosse arrivato).
-    if (_validated && _room != null) _sendDeck(true);
+    if (_validated && _room != null) {
+      _sendDeck(true).catchError((_) {});
+      _openTournamentIfStarted();
+    }
+  }
+
+  /// Se si rientra (riavvio, uscita per errore) a torneo gia' iniziato si
+  /// torna dritti al torneo.
+  Future<void> _openTournamentIfStarted() async {
+    final service = RoomService.instance;
+    final room = _room;
+    if (service == null || room == null) return;
+    try {
+      final current = await service.watchRoom(room).first.timeout(const Duration(seconds: 10));
+      if (current?.tournament != null && mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _openTournament();
+      }
+    } catch (_) {
+      // Senza rete si resta sul mazzo.
+    }
   }
 
   Future<void> _sendDeck(bool ready) async {

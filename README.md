@@ -34,6 +34,7 @@ App Android (Flutter) per fare **booster draft** e **sealed** di Magic: The Gath
 4. Ogni incontro e' al meglio delle 3. Ognuno segna il risultato della sua partita ("Marco vince 2-1"); l'amministratore lo vede arrivare e puo' correggerlo toccando l'incontro.
 5. Classifica come nei tornei ufficiali: 3 punti a vittoria, 1 a pareggio; a pari punti contano la percentuale di vittorie degli avversari, poi le partite vinte. Con un numero dispari di giocatori uno riposa a turno (vale una vittoria 2-0).
 6. Finito un turno l'amministratore sorteggia il successivo; alla fine l'app mostra il vincitore.
+7. **Si resta nella stanza finche' non si abbandona.** Se si chiude l'app o si torna indietro per errore, al riavvio l'app riporta da sola dove si era (sala d'attesa, draft, mazzo convalidato o torneo); nella schermata iniziale c'e' anche "Sei nella stanza ... · Riprendi". Per uscire davvero: "Esci" nella sala d'attesa, oppure il menu del torneo > "Abbandona il torneo" (gli incontri ancora aperti si perdono 0-2 e non si viene piu' abbinati).
 
 Il draft online usa Firebase (piano gratuito): accesso anonimo, niente registrazione. Vedi "Configurare Firebase" piu' sotto.
 

@@ -152,4 +152,48 @@ void main() {
     // Una seconda volta non cambia niente.
     expect(ResultReport.applyAll(t, players), isFalse);
   });
+
+  test('chi abbandona perde 0-2 l\'incontro aperto e non viene piu\' abbinato', () {
+    final random = Random(5);
+    final t = Tournament.start(TournamentFormat.swiss, names(4), random);
+    final m = t.matchOf('p2')!;
+    expect(t.drop('p2'), isTrue);
+    expect(t.drop('p2'), isFalse);
+    expect(m.done, isTrue);
+    expect(m.winner, m.opponentOf('p2'));
+    playRound(t);
+    t.pairNextRound(random);
+    // In 3 rimasti: un riposo e un incontro, p2 non c'e'.
+    expect(t.matchOf('p2'), isNull);
+    expect(t.roundMatches(2), hasLength(2));
+    // Resta in classifica e si salva.
+    final copy = Tournament.fromJson(t.toJson());
+    expect(copy.dropped, {'p2'});
+    expect(copy.standings().map((s) => s.uid), contains('p2'));
+  });
+
+  test('il ritiro segnato dal giocatore arriva al torneo', () {
+    final t = Tournament.start(TournamentFormat.roundRobin, names(3), Random(1));
+    final players = [
+      RoomPlayer(uid: 'p1', name: 'p1', joinedAt: DateTime(2026), dropped: true),
+    ];
+    expect(ResultReport.applyAll(t, players), isTrue);
+    expect(t.dropped, {'p1'});
+    expect(ResultReport.applyAll(t, players), isFalse);
+    // Tutti contro tutti: gli incontri futuri di p1 finiscono subito.
+    while (!t.isFinished) {
+      playRound(t);
+      if (t.canPairNext) t.pairNextRound(Random(1));
+    }
+    for (final m in t.matches.where((m) => m.involves('p1') && !m.isBye)) {
+      expect(m.winner, m.opponentOf('p1'));
+    }
+  });
+
+  test('se restano in meno di due il torneo finisce', () {
+    final t = Tournament.start(TournamentFormat.swiss, names(2), Random(1));
+    t.drop('p0');
+    expect(t.isFinished, isTrue);
+    expect(t.champion, 'p1');
+  });
 }

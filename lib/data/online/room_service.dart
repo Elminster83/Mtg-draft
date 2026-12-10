@@ -149,6 +149,26 @@ class RoomService {
     }
   }
 
+  /// Abbandona una stanza in cui il draft e' gia' iniziato: il posto resta
+  /// (le carte gia' scelte non cambiano) ma si esce dal torneo.
+  Future<void> dropOut(String code) async {
+    final uid = await signIn();
+    try {
+      await _rooms.doc(code).collection('players').doc(uid).set({'dropped': true}, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// Chi ospita chiude la stanza prima dell'inizio.
+  Future<void> closeRoom(String code) async {
+    try {
+      await _rooms.doc(code).delete();
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
   /// Chi ospita toglie un giocatore dalla stanza.
   Future<void> removePlayer(String code, String uid) =>
       _rooms.doc(code).collection('players').doc(uid).delete();
@@ -193,6 +213,7 @@ class RoomService {
               deckReady: d.data()['deckReady'] as bool? ?? false,
               deckSize: (d.data()['deckSize'] as num?)?.toInt() ?? 0,
               report: ResultReport.fromJson(d.data()['report']),
+              dropped: d.data()['dropped'] as bool? ?? false,
               joinedAt: (d.data()['joinedAt'] as Timestamp?)?.toDate() ??
                   DateTime.now().add(const Duration(days: 1)),
             ),
