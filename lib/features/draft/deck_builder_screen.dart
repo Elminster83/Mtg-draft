@@ -143,7 +143,7 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
   }
 
   void _openTournament() => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => TournamentScreen(code: _room!),
+        builder: (_) => TournamentScreen(code: _room!, deck: _deckCards),
       ));
 
   @override
@@ -165,12 +165,17 @@ class _DeckBuilderScreenState extends State<DeckBuilderScreen> {
     widget.store?.save(s);
   }
 
-  void _playtest() {
+  /// Le 40 carte del mazzo, con le immagini delle terre base del set.
+  List<MtgCard> _deckCards() {
     final prints = widget.cardPool == null
         ? const <String, MtgCard>{}
         : basicPrintsFrom(widget.cardPool!.raw('defaultBasic'));
+    return _deck.allCards(prints);
+  }
+
+  void _playtest() {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PlaytestScreen(deck: _deck.allCards(prints)),
+      builder: (_) => PlaytestScreen(deck: _deckCards()),
     ));
   }
 

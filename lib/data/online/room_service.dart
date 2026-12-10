@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../../core/game/game_board.dart';
 import '../../core/models/booster_pack.dart';
 import '../../core/online/online_models.dart';
 import '../../core/profile/user_profile.dart';
@@ -351,6 +352,77 @@ class RoomService {
   /// Invia una scelta. Se si e' offline, Firestore la manda appena torna la rete.
   Future<void> sendPick(String code, PickRecord pick) =>
       _rooms.doc(code).collection('picks').doc(pick.id).set(pick.toJson());
+
+  // ---- Tavolo di gioco ----
+  //
+  // - `rooms/{codice}/games/{incontro}`: l'incontro al meglio delle 3
+  //   ([MatchState]), lo scrivono i due giocatori
+  // - `.../games/{incontro}/seats/{uid}`: il lato del tavolo di ognuno come lo
+  //   vede l'avversario ([GameBoard.publicJson])
+  // - `.../games/{incontro}/secret/{uid}`: tutto il proprio lato, mano e
+  //   grimorio compresi; lo legge solo il proprietario
+
+  static String matchId(int round, int table) => 'r$round-t$table';
+
+  DocumentReference<Map<String, dynamic>> _game(String code, String id) =>
+      _rooms.doc(code).collection('games').doc(id);
+
+  /// Crea l'incontro se non c'e' ancora.
+  Future<void> ensureMatch(String code, String id, List<String> players) async {
+    try {
+      await _game(code, id).set({'players': players}, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  Stream<MatchState?> watchMatch(String code, String id) =>
+      _game(code, id).snapshots().map((s) => s.exists ? MatchState.fromJson(s.data()!) : null);
+
+  Future<void> setStarter(String code, String id, int game, String uid) =>
+      _game(code, id).update({'starters.$game': uid});
+
+  /// Risultato di una partita; chi ha perso inizia la successiva.
+  Future<void> setGameWinner(String code, String id, MatchState match, int game, String winner) {
+    final next = MatchState(
+      players: match.players,
+      starters: match.starters,
+      winners: {...match.winners, game: winner},
+    ).defaultStarter(game + 1);
+    return _game(code, id).update({
+      'winners.$game': winner,
+      if (next != null && next.isNotEmpty) 'starters.${game + 1}': next,
+    });
+  }
+
+  /// Il proprio lato del tavolo salvato (null se non si e' ancora giocato).
+  Future<GameBoard?> loadBoard(String code, String id) async {
+    final uid = await signIn();
+    try {
+      final snap = await _game(code, id).collection('secret').doc(uid).get();
+      final data = snap.data();
+      return data == null ? null : GameBoard.fromJson(data);
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// Salva il proprio lato: tutto per se', la parte pubblica per l'avversario.
+  /// Offline Firestore lo manda appena torna la rete.
+  Future<void> saveBoard(String code, String id, GameBoard board) async {
+    final uid = await signIn();
+    final ref = _game(code, id);
+    final batch = _db.batch()
+      ..set(ref.collection('secret').doc(uid), board.toJson())
+      ..set(ref.collection('seats').doc(uid), {...board.publicJson(), 'at': FieldValue.serverTimestamp()});
+    await batch.commit();
+  }
+
+  Stream<OpponentView?> watchSeat(String code, String id, String uid) => _game(code, id)
+      .collection('seats')
+      .doc(uid)
+      .snapshots()
+      .map((s) => s.exists ? OpponentView.fromJson(s.data()!) : null);
 
   static String _explain(FirebaseException e) => switch (e.code) {
         'permission-denied' => 'Operazione non permessa (controlla le regole di Firestore).',
