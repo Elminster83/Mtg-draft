@@ -37,6 +37,24 @@ service cloud.firestore {
           && request.resource.data.seat is int
           && room(code).seats[request.resource.data.seat] == request.auth.uid;
       }
+
+      // Tavolo di gioco: un documento per incontro, lo scrivono i due giocatori.
+      match /games/{gameId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.auth.uid in request.resource.data.players;
+        allow update: if signedIn() && request.auth.uid in resource.data.players;
+
+        // Il lato del tavolo di ognuno, come lo vede l'avversario.
+        match /seats/{uid} {
+          allow read: if signedIn();
+          allow write: if signedIn() && request.auth.uid == uid;
+        }
+
+        // Mano e grimorio: li legge e li scrive solo il proprietario.
+        match /secret/{uid} {
+          allow read, write: if signedIn() && request.auth.uid == uid;
+        }
+      }
     }
   }
 }

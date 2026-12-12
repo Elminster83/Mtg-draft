@@ -3,9 +3,12 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/models/mtg_card.dart';
 import '../../core/online/online_models.dart';
 import '../../core/tournament/tournament.dart';
 import '../../data/online/room_service.dart';
+import '../game/game_table_screen.dart';
+import '../online/room_exit.dart';
 import '../profile/player_avatar.dart';
 
 /// Il torneo della stanza dopo il draft: chi ha convalidato il mazzo,
@@ -14,9 +17,12 @@ import '../profile/player_avatar.dart';
 /// Solo l'amministratore scrive il torneo: i risultati segnati dagli altri
 /// arrivano dal loro profilo nella stanza e la sua app li registra.
 class TournamentScreen extends StatefulWidget {
-  const TournamentScreen({super.key, required this.code});
+  const TournamentScreen({super.key, required this.code, this.deck});
 
   final String code;
+
+  /// Il mazzo convalidato, per giocare sul tavolo dell'app.
+  final List<MtgCard> Function()? deck;
 
   @override
   State<TournamentScreen> createState() => _TournamentScreenState();
@@ -45,6 +51,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
       if (!mounted) return;
       setState(() => _room = room);
       _applyReports();
+      _resumeGame();
     }, onError: _onError);
     _playersSub = service.watchPlayers(widget.code).listen((p) {
       if (!mounted) return;
@@ -68,8 +75,18 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
   Map<String, RoomPlayer> get _byUid => {for (final p in _players) p.uid: p};
 
-  /// Giocatori veri del draft (i bot non giocano le partite).
-  List<String> get _humans => [for (final s in _room?.seats ?? const <String>[]) if (s.isNotEmpty) s];
+  /// Giocatori veri del draft (i bot non giocano le partite), senza chi ha
+  /// abbandonato prima del torneo.
+  List<String> get _humans => [
+        for (final s in _room?.seats ?? const <String>[])
+          if (s.isNotEmpty && !(_byUid[s]?.dropped ?? false)) s,
+      ];
+
+  /// Abbandono esplicito: e' l'unico modo per uscire dal torneo.
+  Future<void> _abandon() async {
+    if (!await RoomExit.abandon(context, widget.code) || !mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
 
   String _name(String uid) {
     if (uid.isEmpty) return 'Riposo';
@@ -99,6 +116,39 @@ class _TournamentScreenState extends State<TournamentScreen> {
     } finally {
       _applying = false;
     }
+  }
+
+  /// Se si stava giocando una partita (riavvio, uscita per errore) si torna
+  /// dritti al tavolo. Una volta sola.
+  bool _resumeChecked = false;
+  Future<void> _resumeGame() async {
+    final t = _room?.tournament;
+    final uid = _uid ?? await service.signIn();
+    if (_resumeChecked || t == null || !mounted) return;
+    _resumeChecked = true;
+    final m = t.matchOf(uid);
+    if (m == null || m.done || m.isBye) return;
+    try {
+      final board = await service.loadBoard(widget.code, RoomService.matchId(t.id, m.round, m.table));
+      if (board != null && mounted && ModalRoute.of(context)?.isCurrent == true) _openGame(t, m);
+    } catch (_) {
+      // Senza rete si resta sul torneo.
+    }
+  }
+
+  void _openGame(Tournament t, TournamentMatch m) {
+    final uid = _uid;
+    if (uid == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => GameTableScreen(
+        code: widget.code,
+        tournamentId: t.id,
+        match: m,
+        me: uid,
+        names: {m.a: _name(m.a), m.b: _name(m.b)},
+        deck: widget.deck?.call(),
+      ),
+    ));
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -191,6 +241,18 @@ class _TournamentScreenState extends State<TournamentScreen> {
         actions: [
           if (_isHost && room?.tournament != null)
             IconButton(tooltip: 'Ricomincia il torneo', onPressed: _restart, icon: const Icon(Icons.restart_alt)),
+          PopupMenuButton<String>(
+            key: const Key('tournament-menu'),
+            onSelected: (v) {
+              if (v == 'abandon') _abandon();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'abandon',
+                child: ListTile(leading: Icon(Icons.logout), title: Text('Abbandona il torneo')),
+              ),
+            ],
+          ),
         ],
       ),
       body: room == null
@@ -362,9 +424,20 @@ class _TournamentScreenState extends State<TournamentScreen> {
                 Text(_name(opponent), style: const TextStyle(fontWeight: FontWeight.bold)),
               ]),
               const SizedBox(height: 8),
-              Text('Tavolo ${m.table} · al meglio delle 3. Il tavolo di gioco nell\'app arriva con il prossimo '
-                  'aggiornamento: per ora giocate con le carte vere e segnate qui il risultato.'),
+              Text('Tavolo ${m.table} · al meglio delle 3. Giocate sul tavolo dell\'app, ognuno dal suo '
+                  'telefono, oppure con le carte vere e segnate qui il risultato.'),
               const SizedBox(height: 8),
+              if (!m.done)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FilledButton.icon(
+                    key: const Key('open-game'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
+                    onPressed: () => _openGame(t, m),
+                    icon: const Icon(Icons.style),
+                    label: const Text('Gioca sul tavolo dell\'app'),
+                  ),
+                ),
               if (m.done)
                 Text('Risultato: ${_score(m)}', style: theme.textTheme.titleMedium)
               else ...[
@@ -373,7 +446,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                     padding: EdgeInsets.only(bottom: 4),
                     child: Text('Risultato inviato: l\'amministratore lo registra appena ha l\'app aperta.'),
                   ),
-                FilledButton.icon(
+                OutlinedButton.icon(
                   onPressed: _busy ? null : () => _enterResult(t, m),
                   icon: const Icon(Icons.edit_note),
                   label: const Text('Segna il risultato'),
@@ -439,7 +512,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _name(rows[i].uid),
+                      (_room?.tournament?.dropped.contains(rows[i].uid) ?? false)
+                          ? '${_name(rows[i].uid)} (ritirato)'
+                          : _name(rows[i].uid),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: rows[i].uid == _uid ? FontWeight.bold : null,

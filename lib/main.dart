@@ -18,6 +18,7 @@ Future<void> main() async {
   );
   final drafts = DraftStore(Directory('${docs.path}/drafts'));
   OnlinePrefs.instance = OnlinePrefs(File('${docs.path}/online.json'));
+  ActiveRoom.instance = ActiveRoom(File('${docs.path}/active_room.json'));
   await RoomService.init();
   runApp(MtgDraftApp(repository: repository, drafts: drafts));
 }

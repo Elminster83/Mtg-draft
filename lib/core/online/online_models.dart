@@ -133,6 +133,7 @@ class RoomPlayer {
     this.deckReady = false,
     this.deckSize = 0,
     this.report,
+    this.dropped = false,
   });
 
   final String uid;
@@ -157,6 +158,9 @@ class RoomPlayer {
 
   /// Ultimo risultato segnato da questo giocatore, da registrare nel torneo.
   final ResultReport? report;
+
+  /// Ha abbandonato il torneo (o la stanza dopo l'inizio).
+  final bool dropped;
 
   /// Dopo quanto tempo senza segni di vita si considera scollegato.
   static const offlineAfter = Duration(seconds: 100);
@@ -201,6 +205,9 @@ class ResultReport {
   /// ancora aperti. Restituisce true se il torneo e' cambiato.
   static bool applyAll(Tournament t, Iterable<RoomPlayer> players) {
     var changed = false;
+    for (final p in players) {
+      if (p.dropped && t.drop(p.uid)) changed = true;
+    }
     for (final p in players) {
       final r = p.report;
       if (r == null || r.round != t.currentRound) continue;
