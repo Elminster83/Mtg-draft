@@ -8,6 +8,7 @@ import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../../data/online/online_prefs.dart';
 import '../../data/online/room_service.dart';
+import '../decks/free_match_screen.dart';
 import '../profile/player_avatar.dart';
 import '../profile/profile_screen.dart';
 import 'lobby_screen.dart';
@@ -109,6 +110,10 @@ class _OnlineStartScreenState extends State<OnlineStartScreen> {
         final room = await service.joinRoom(_code.text, profile: profile);
         await ActiveRoom.instance?.save(room.code);
         if (!mounted) return;
+        if (room.isFreePlay) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FreeMatchScreen(code: room.code)));
+          return;
+        }
         if (room.status == RoomStatus.drafting) {
           await Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) =>

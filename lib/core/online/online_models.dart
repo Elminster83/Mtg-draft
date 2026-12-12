@@ -30,6 +30,8 @@ class Room {
     this.seats = const [],
     this.seatNames = const [],
     this.tournament,
+    this.playFormat = '',
+    this.playGame = 0,
   });
 
   final String code;
@@ -66,6 +68,21 @@ class Room {
   /// Torneo dopo il draft; null finche' l'amministratore non lo avvia.
   final Tournament? tournament;
 
+  /// Partita libera con mazzi importati ([playFormatId]): il formato
+  /// (nome di `PlayFormat`, per esempio 'commander').
+  final String playFormat;
+
+  /// Partita libera: numero dell'incontro in corso (0 = non ancora iniziato).
+  /// Cresce a ogni "Nuovo incontro".
+  final int playGame;
+
+  bool get isFreePlay => format == playFormatId;
+
+  /// Id dell'incontro libero sul tavolo di gioco.
+  String get playTournamentId => 'free$playGame';
+
+  static const playFormatId = 'play';
+
   static const minSeats = 2;
   static const maxSeats = 8;
   static const defaultSeats = 4;
@@ -98,6 +115,8 @@ class Room {
         'seats': seats,
         'seatNames': seatNames,
         if (tournament != null) 'tournament': tournament!.toJson(),
+        if (playFormat.isNotEmpty) 'playFormat': playFormat,
+        if (playGame > 0) 'playGame': playGame,
       };
 
   factory Room.fromJson(String code, Map<String, dynamic> json) => Room(
@@ -117,6 +136,8 @@ class Room {
         tournament: json['tournament'] is Map
             ? Tournament.fromJson(Map<String, dynamic>.from(json['tournament'] as Map))
             : null,
+        playFormat: json['playFormat'] as String? ?? '',
+        playGame: (json['playGame'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -132,6 +153,7 @@ class RoomPlayer {
     this.lastSeen,
     this.deckReady = false,
     this.deckSize = 0,
+    this.deckName = '',
     this.report,
     this.dropped = false,
   });
@@ -155,6 +177,9 @@ class RoomPlayer {
   /// Ha convalidato il mazzo dopo il draft.
   final bool deckReady;
   final int deckSize;
+
+  /// Partita libera: il nome del mazzo importato scelto.
+  final String deckName;
 
   /// Ultimo risultato segnato da questo giocatore, da registrare nel torneo.
   final ResultReport? report;

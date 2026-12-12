@@ -5,6 +5,7 @@ import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../../data/online/online_prefs.dart';
 import '../../data/online/room_service.dart';
+import '../decks/free_match_screen.dart';
 import 'lobby_screen.dart';
 import 'online_draft_screen.dart';
 import 'room_exit.dart';
@@ -67,7 +68,9 @@ class _RoomResumeScreenState extends State<RoomResumeScreen> {
       }
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => room.status == RoomStatus.lobby
+        builder: (_) => room.isFreePlay
+            ? FreeMatchScreen(code: room.code)
+            : room.status == RoomStatus.lobby
             ? LobbyScreen(code: room.code, repository: widget.repository, drafts: widget.drafts)
             : OnlineDraftScreen(code: room.code, repository: widget.repository, drafts: widget.drafts),
       ));
