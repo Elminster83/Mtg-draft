@@ -5,6 +5,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'data/cache/card_cache.dart';
 import 'data/card_repository.dart';
+import 'data/decks/deck_importer.dart';
+import 'data/decks/deck_store.dart';
 import 'data/drafts/draft_store.dart';
 import 'data/online/online_prefs.dart';
 import 'data/online/room_service.dart';
@@ -19,6 +21,8 @@ Future<void> main() async {
   final drafts = DraftStore(Directory('${docs.path}/drafts'));
   OnlinePrefs.instance = OnlinePrefs(File('${docs.path}/online.json'));
   ActiveRoom.instance = ActiveRoom(File('${docs.path}/active_room.json'));
+  DeckStore.instance = DeckStore(Directory('${docs.path}/decks'));
+  DeckImporter.instance = DeckImporter(store: DeckStore.instance!);
   await RoomService.init();
   runApp(MtgDraftApp(repository: repository, drafts: drafts));
 }

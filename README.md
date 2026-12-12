@@ -41,6 +41,17 @@ Il draft online usa Firebase (piano gratuito): accesso anonimo, niente registraz
 
 I bot scelgono per rarita' (mitica > rara > non comune > comune) e, dopo le prime 4 scelte, preferiscono i loro due colori principali, con un po' di casualita'.
 
+### I miei mazzi e partita 1 contro 1 (anche Commander)
+
+1. **I miei mazzi** (schermata iniziale) importa un mazzo in due modi:
+   - **Da Archidekt**: si scrive il proprio nome utente di [archidekt.com](https://archidekt.com) (resta collegato nel profilo) e compaiono i propri mazzi pubblici o "non in elenco", con il filtro Commander / altri formati. Si importa anche dal link di un mazzo. "Aggiorna da Archidekt" riprende le modifiche fatte sul sito.
+   - **Da una lista di testo**: si incolla (o si apre un file `.txt`) la lista esportata da Moxfield, Arena, MTGO, MTGGoldfish o scritta a mano: `4 Lightning Bolt`, `1 Sol Ring (CMM) 464`, sezioni `Commander` / `Deck` / `Sideboard` / `Maybeboard`, `SB: 2 Duress`.
+2. Le carte si cercano su [Scryfall](https://scryfall.com) (immagini e testo) e il mazzo si salva sul telefono. Si sceglie il **formato** (Commander, Standard, Pioneer, Modern, Legacy, Vintage, Pauper, Limited, Libero): l'app controlla numero di carte e copie e avvisa, ma si puo' giocare lo stesso. Tenendo premuta una carta la si sposta (per esempio per scegliere il comandante).
+3. **Partita 1 contro 1 con i tuoi mazzi** (o "Gioca con un amico" dal mazzo): si sceglie il formato, si manda il codice all'amico, che entra da "Entra in una stanza con un codice". Ognuno sceglie il suo mazzo; chi ha creato la stanza tocca "Inizia la partita" e il tavolo di gioco si apre per tutti e due.
+4. Nel **Commander** si parte da 40 punti vita, il comandante sta nella **zona di comando** (icona a corona): si lancia da li' e l'app conta la tassa (+2 a ogni lancio); dal campo, dal cimitero o dall'esilio lo si rimette nella zona di comando. Tra i segnalini del giocatore ci sono i danni da comandante. L'avversario vede il tuo comandante e la tassa.
+
+Perche' Archidekt e non Moxfield: Moxfield non ha un'API pubblica (bisogna chiedere un accordo e blocca le app non autorizzate), mentre Archidekt permette di leggere i mazzi pubblici senza chiavi. Da Moxfield si importa comunque copiando la lista (Esporta > Copia testo).
+
 ### Sealed
 
 1. **Da solo**: nella pagina dell'espansione tocca "Sealed da solo: 6 bustine e mazzo". Apri le 6 bustine (o tocca "Salta"), poi "Costruisci il mazzo". Si salva tra "I tuoi draft".

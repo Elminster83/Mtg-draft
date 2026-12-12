@@ -110,6 +110,41 @@ class RoomService {
     throw RoomException('Non riesco a creare la stanza, riprova.');
   }
 
+  /// Crea una stanza per una partita libera 1 contro 1 con i mazzi importati
+  /// ([playFormat]: nome di `PlayFormat`). Restituisce il codice.
+  Future<String> createPlayRoom({required UserProfile profile, required String playFormat}) async {
+    final code = await createRoom(profile: profile, totalSeats: 2);
+    try {
+      await _rooms.doc(code).update({'format': Room.playFormatId, 'playFormat': playFormat});
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+    return code;
+  }
+
+  /// Partita libera: chi ospita cambia il formato (prima dell'inizio).
+  Future<void> setPlayFormat(String code, String playFormat) async {
+    try {
+      await _rooms.doc(code).update({'playFormat': playFormat});
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
+  /// Partita libera: chi ospita fa partire un nuovo incontro tra i due
+  /// giocatori [a] (lui) e [b].
+  Future<void> startPlay(Room room, {required RoomPlayer a, required RoomPlayer b}) async {
+    try {
+      await _rooms.doc(room.code).update({
+        'playGame': room.playGame + 1,
+        'seats': [a.uid, b.uid],
+        'seatNames': [a.name, b.name],
+      });
+    } on FirebaseException catch (e) {
+      throw RoomException(_explain(e));
+    }
+  }
+
   /// Entra nella stanza [code]. Se il draft e' gia' iniziato si puo' solo
   /// rientrare al proprio posto.
   Future<Room> joinRoom(String code, {required UserProfile profile}) async {
@@ -120,6 +155,13 @@ class RoomService {
       final snap = await _rooms.doc(code).get();
       if (!snap.exists) throw RoomException('Nessuna stanza con il codice $code.');
       final room = Room.fromJson(code, snap.data()!);
+      if (room.isFreePlay) {
+        // Partita 1 contro 1: al massimo due giocatori.
+        final players = await _rooms.doc(code).collection('players').get();
+        if (players.docs.length >= 2 && !players.docs.any((d) => d.id == uid)) {
+          throw RoomException('In questa stanza stanno gia\' giocando in due.');
+        }
+      }
       if (room.status == RoomStatus.drafting) {
         if (room.seatOf(uid) < 0) throw RoomException('Il draft in questa stanza e\' gia\' iniziato.');
         return room;
@@ -213,6 +255,7 @@ class RoomService {
               lastSeen: (d.data()['lastSeen'] as Timestamp?)?.toDate(),
               deckReady: d.data()['deckReady'] as bool? ?? false,
               deckSize: (d.data()['deckSize'] as num?)?.toInt() ?? 0,
+              deckName: d.data()['deckName'] as String? ?? '',
               report: ResultReport.fromJson(d.data()['report']),
               dropped: d.data()['dropped'] as bool? ?? false,
               joinedAt: (d.data()['joinedAt'] as Timestamp?)?.toDate() ??
@@ -290,11 +333,11 @@ class RoomService {
 
   /// Mazzo convalidato (o di nuovo in modifica) dopo il draft. La lista
   /// serve all'amministratore e, piu' avanti, alla partita.
-  Future<void> setDeck(String code, {required bool ready, int size = 0, String list = ''}) async {
+  Future<void> setDeck(String code, {required bool ready, int size = 0, String list = '', String? name}) async {
     final uid = await signIn();
     try {
       await _rooms.doc(code).collection('players').doc(uid).set(
-        {'deckReady': ready, 'deckSize': size, 'deckList': list},
+        {'deckReady': ready, 'deckSize': size, 'deckList': list, 'deckName': ?name},
         SetOptions(merge: true),
       );
     } on FirebaseException catch (e) {

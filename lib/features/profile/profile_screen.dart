@@ -36,6 +36,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _nickname = TextEditingController();
   final _fullName = TextEditingController();
+  final _archidekt = TextEditingController();
   String _avatar = '';
   bool _loaded = false;
   String? _error;
@@ -52,6 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _nickname.text = p.nickname;
       _fullName.text = p.fullName;
+      _archidekt.text = p.archidektUser;
       _avatar = p.avatar;
       _loaded = true;
     });
@@ -61,6 +63,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _nickname.dispose();
     _fullName.dispose();
+    _archidekt.dispose();
     super.dispose();
   }
 
@@ -113,7 +116,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _error = 'Scrivi il tuo soprannome: e\' il nome che vedono gli amici.');
       return;
     }
-    final profile = UserProfile(nickname: nickname, fullName: _fullName.text.trim(), avatar: _avatar);
+    final profile = UserProfile(
+      nickname: nickname,
+      fullName: _fullName.text.trim(),
+      avatar: _avatar,
+      archidektUser: _archidekt.text.trim(),
+    );
     await OnlinePrefs.instance?.saveProfile(profile);
     if (mounted) Navigator.of(context).pop(profile);
   }
@@ -189,6 +197,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Nome e cognome (facoltativo)',
                     prefixIcon: Icon(Icons.person),
+                  ),
+                ),
+                TextField(
+                  key: const Key('archidektUser'),
+                  controller: _archidekt,
+                  autocorrect: false,
+                  maxLength: 40,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome utente Archidekt (facoltativo)',
+                    helperText: 'Per prendere i tuoi mazzi da archidekt.com in "I miei mazzi"',
+                    prefixIcon: Icon(Icons.style),
                   ),
                 ),
                 if (_error != null)

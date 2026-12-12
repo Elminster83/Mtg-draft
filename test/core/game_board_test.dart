@@ -139,4 +139,51 @@ void main() {
     expect(copy.winsOf('a'), 2);
     expect(copy.starters[1], 'a');
   });
+
+  test('Commander: comandante nella zona di comando, 40 vita, tassa', () {
+    final cmd = card(500, type: 'Legendary Creature — Vampire');
+    final library = [for (var i = 0; i < 99; i++) card(i)];
+    final b = GameBoard.newGame(library, commanders: [cmd], startingLife: 40, random: Random(2));
+    expect(b.life, 40);
+    expect(b.command, hasLength(1));
+    expect(b.library.length + b.hand.length, 99);
+    final id = b.command.single;
+    expect(b.isCommander(id), isTrue);
+    expect(b.zoneOf(id), Zone.command);
+    expect(b.commanderTax(id), 0);
+
+    b.keep();
+    b.castCommander(id);
+    expect(b.zoneOf(id), Zone.battlefield);
+    expect(b.commanderTax(id), 2);
+    expect(b.lastAction, contains('Lancia il comandante'));
+
+    b.move(id, Zone.command);
+    expect(b.zoneOf(id), Zone.command);
+    b.castCommander(id);
+    expect(b.lastAction, contains('tassa +2'));
+    expect(b.commanderTax(id), 4);
+
+    // Salvataggio e ripresa.
+    final again = GameBoard.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map);
+    expect(again.lifeAtStart, 40);
+    expect(again.commanderIds, [id]);
+    expect(again.commanderTax(id), 4);
+    expect(again.zoneOf(id), Zone.battlefield);
+
+    // L'avversario vede il comandante e la tassa.
+    final view = OpponentView.fromJson(jsonDecode(jsonEncode(b.publicJson())) as Map);
+    expect(view.commanders.single.$1.name, 'Carta 500');
+    expect(view.commanders.single.$2, 4);
+    expect(view.commanders.single.$3, isFalse);
+  });
+
+  test('senza comandante il tavolo resta come prima', () {
+    final b = GameBoard.newGame(deck(), random: Random(1));
+    expect(b.commanderIds, isEmpty);
+    expect(b.toJson().containsKey('cmdIds'), isFalse);
+    expect(b.publicJson().containsKey('commanders'), isFalse);
+    final again = GameBoard.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map);
+    expect(again.life, 20);
+  });
 }

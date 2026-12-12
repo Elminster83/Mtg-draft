@@ -8,7 +8,8 @@ enum Zone {
   hand('Mano'),
   battlefield('Campo di battaglia'),
   graveyard('Cimitero'),
-  exile('Esilio');
+  exile('Esilio'),
+  command('Zona di comando');
 
   const Zone(this.label);
   final String label;
@@ -17,7 +18,13 @@ enum Zone {
 }
 
 /// Segnalini del giocatore che si possono contare (oltre ai punti vita).
-const playerCounterLabels = {'poison': 'Veleno', 'energy': 'Energia', 'experience': 'Esperienza', 'rad': 'Radiazioni'};
+const playerCounterLabels = {
+  'poison': 'Veleno',
+  'energy': 'Energia',
+  'experience': 'Esperienza',
+  'rad': 'Radiazioni',
+  'cmd': 'Danni da comandante',
+};
 
 /// Segnalini che si mettono sulle carte.
 const cardCounterLabels = {
@@ -88,13 +95,35 @@ class TableCard {
 /// Si salva intero (anche mano e grimorio, solo per se') e se ne ricava una
 /// versione pubblica ([publicJson]) da far vedere all'avversario.
 class GameBoard {
-  GameBoard({required this.game, required Map<int, MtgCard> cards, Random? random})
-    : cards = Map.of(cards),
-      _random = random ?? Random();
+  GameBoard({
+    required this.game,
+    required Map<int, MtgCard> cards,
+    Random? random,
+    this.lifeAtStart = startingLife,
+    List<int> commanderIds = const [],
+  }) : cards = Map.of(cards),
+       commanderIds = List.of(commanderIds),
+       life = lifeAtStart,
+       _random = random ?? Random();
 
-  /// Nuova partita con il mazzo mescolato e 7 carte in mano.
-  factory GameBoard.newGame(List<MtgCard> deck, {int game = 1, Random? random}) {
-    final board = GameBoard(game: game, cards: {for (var i = 0; i < deck.length; i++) i: deck[i]}, random: random);
+  /// Nuova partita con il mazzo mescolato e 7 carte in mano. Nel Commander
+  /// i [commanders] partono nella zona di comando e la vita e' 40.
+  factory GameBoard.newGame(
+    List<MtgCard> deck, {
+    int game = 1,
+    Random? random,
+    List<MtgCard> commanders = const [],
+    int startingLife = startingLife,
+  }) {
+    final all = [...deck, ...commanders];
+    final board = GameBoard(
+      game: game,
+      cards: {for (var i = 0; i < all.length; i++) i: all[i]},
+      random: random,
+      lifeAtStart: startingLife,
+      commanderIds: [for (var i = deck.length; i < all.length; i++) i],
+    );
+    board.command.addAll(board.commanderIds);
     board.library.addAll(List.generate(deck.length, (i) => i));
     board.library.shuffle(board._random);
     board.draw(handSize, false);
@@ -125,7 +154,20 @@ class GameBoard {
   final List<int> graveyard = [];
   final List<int> exile = [];
 
-  int life = startingLife;
+  /// Zona di comando (Commander): i comandanti che non sono in gioco.
+  final List<int> command = [];
+
+  /// Gli id dei comandanti (restano comandanti in qualsiasi zona).
+  final List<int> commanderIds;
+
+  /// Quante volte e' stato lanciato ogni comandante dalla zona di comando:
+  /// la tassa e' 2 mana in piu' per ogni volta.
+  final Map<int, int> commanderCasts = {};
+
+  /// Vita all'inizio (20, o 40 nel Commander).
+  final int lifeAtStart;
+
+  int life;
   final Map<String, int> counters = {};
 
   /// Turno del giocatore (lo conta lui con "Nuovo turno").
@@ -151,6 +193,21 @@ class GameBoard {
   int actions = 0;
 
   MtgCard card(int id) => cards[id]!;
+
+  bool isCommander(int id) => commanderIds.contains(id);
+
+  /// Mana in piu' da pagare per lanciare il comandante [id].
+  int commanderTax(int id) => 2 * (commanderCasts[id] ?? 0);
+
+  /// Lancia il comandante dalla zona di comando (la tassa cresce di 2).
+  void castCommander(int id) {
+    if (!command.contains(id)) return;
+    final tax = commanderTax(id);
+    commanderCasts[id] = (commanderCasts[id] ?? 0) + 1;
+    _remove(id);
+    battlefield.add(TableCard(id));
+    _did('Lancia il comandante ${card(id).name}${tax > 0 ? ' (tassa +$tax)' : ''}');
+  }
 
   bool get choosingHand => !kept;
   bool get mustBottom => kept && toBottom > 0;
@@ -229,6 +286,7 @@ class GameBoard {
     if (battlefield.any((c) => c.id == id)) return Zone.battlefield;
     if (graveyard.contains(id)) return Zone.graveyard;
     if (exile.contains(id)) return Zone.exile;
+    if (command.contains(id)) return Zone.command;
     return null;
   }
 
@@ -239,6 +297,7 @@ class GameBoard {
     library.remove(id);
     graveyard.remove(id);
     exile.remove(id);
+    command.remove(id);
     revealed.remove(id);
     battlefield.removeWhere((c) => c.id == id);
   }
@@ -266,6 +325,8 @@ class GameBoard {
         graveyard.add(id);
       case Zone.exile:
         exile.add(id);
+      case Zone.command:
+        command.add(id);
     }
     _did(switch ((from, to)) {
       (Zone.hand, Zone.battlefield) => 'Gioca $name',
@@ -278,6 +339,7 @@ class GameBoard {
             ? 'Mette una carta ${bottom ? 'in fondo al' : 'in cima al'} grimorio'
             : '$name va ${bottom ? 'in fondo al' : 'in cima al'} grimorio',
       (_, Zone.battlefield) => '$name entra in campo',
+      (_, Zone.command) => '$name torna nella zona di comando',
     });
   }
 
@@ -411,6 +473,10 @@ class GameBoard {
     'battlefield': [for (final c in battlefield) c.toJson()],
     'graveyard': graveyard,
     'exile': exile,
+    if (commanderIds.isNotEmpty) 'command': command,
+    if (commanderIds.isNotEmpty) 'cmdIds': commanderIds,
+    if (commanderCasts.isNotEmpty) 'casts': {for (final e in commanderCasts.entries) '${e.key}': e.value},
+    'start': lifeAtStart,
     'life': life,
     'counters': counters,
     'turn': turn,
@@ -432,13 +498,19 @@ class GameBoard {
           int.parse(e.key as String): miniCardFromJson(e.value as Map),
       },
       random: random,
+      lifeAtStart: (json['start'] as num?)?.toInt() ?? startingLife,
+      commanderIds: ints(json['cmdIds']),
     );
+    b.command.addAll(ints(json['command']));
+    b.commanderCasts.addAll({
+      for (final e in (json['casts'] as Map? ?? const {}).entries) int.parse(e.key as String): (e.value as num).toInt(),
+    });
     b.library.addAll(ints(json['library']));
     b.hand.addAll(ints(json['hand']));
     b.battlefield.addAll([for (final c in (json['battlefield'] as List? ?? const [])) TableCard.fromJson(c as Map)]);
     b.graveyard.addAll(ints(json['graveyard']));
     b.exile.addAll(ints(json['exile']));
-    b.life = (json['life'] as num?)?.toInt() ?? startingLife;
+    b.life = (json['life'] as num?)?.toInt() ?? b.lifeAtStart;
     b.counters.addAll({
       for (final e in (json['counters'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt(),
     });
@@ -466,6 +538,12 @@ class GameBoard {
     ],
     'graveyard': [for (final id in graveyard) miniCardJson(card(id))],
     'exile': [for (final id in exile) miniCardJson(card(id))],
+    if (commanderIds.isNotEmpty)
+      'commanders': [
+        for (final id in commanderIds)
+          if (cards.containsKey(id))
+            {...miniCardJson(card(id)), 'tax': commanderTax(id), 'inCommand': command.contains(id)},
+      ],
     'turn': turn,
     'mulligans': mulligans,
     'kept': kept && toBottom == 0,
@@ -494,6 +572,7 @@ class OpponentView {
     required this.revealed,
     required this.lastAction,
     required this.actions,
+    this.commanders = const [],
   });
 
   final int game;
@@ -513,6 +592,9 @@ class OpponentView {
   final List<MtgCard> revealed;
   final String lastAction;
   final int actions;
+
+  /// I comandanti: la carta, la tassa attuale e se e' nella zona di comando.
+  final List<(MtgCard, int, bool)> commanders;
 
   static List<MtgCard> _cards(Object? v) => [for (final c in (v as List? ?? const [])) miniCardFromJson(c as Map)];
 
@@ -537,6 +619,10 @@ class OpponentView {
     revealed: _cards(json['revealed']),
     lastAction: json['last'] as String? ?? '',
     actions: (json['actions'] as num?)?.toInt() ?? 0,
+    commanders: [
+      for (final c in (json['commanders'] as List? ?? const []))
+        (miniCardFromJson(c as Map), (c['tax'] as num?)?.toInt() ?? 0, c['inCommand'] as bool? ?? false),
+    ],
   );
 }
 

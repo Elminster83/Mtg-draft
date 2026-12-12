@@ -21,6 +21,9 @@ class GameTableScreen extends StatefulWidget {
     required this.me,
     required this.names,
     this.deck,
+    this.commanders = const [],
+    this.startingLife = GameBoard.startingLife,
+    this.freePlay = false,
   });
 
   final String code;
@@ -32,6 +35,15 @@ class GameTableScreen extends StatefulWidget {
   /// Il mazzo convalidato; serve solo la prima volta (poi si riprende dal
   /// tavolo salvato).
   final List<MtgCard>? deck;
+
+  /// Commander: i comandanti (partono nella zona di comando).
+  final List<MtgCard> commanders;
+
+  /// Vita iniziale: 20, o 40 nel Commander.
+  final int startingLife;
+
+  /// Partita libera tra amici (mazzi importati): il risultato non va a nessun torneo.
+  final bool freePlay;
 
   @override
   State<GameTableScreen> createState() => _GameTableScreenState();
@@ -102,12 +114,22 @@ class _GameTableScreenState extends State<GameTableScreen> {
     _syncGame(m);
   }
 
-  /// Il mazzo: quello passato o quello salvato nel tavolo (senza le pedine).
+  /// Il mazzo: quello passato o quello salvato nel tavolo (senza le pedine
+  /// e senza i comandanti).
   List<MtgCard>? get _deck {
     final b = _board;
     if (b == null) return widget.deck;
-    final ids = b.cards.keys.where((k) => k < GameBoard.firstTokenId).toList()..sort();
+    final ids = b.cards.keys.where((k) => k < GameBoard.firstTokenId && !b.isCommander(k)).toList()..sort();
     return [for (final k in ids) b.cards[k]!];
+  }
+
+  List<MtgCard> get _commanders {
+    final b = _board;
+    if (b == null) return widget.commanders;
+    return [
+      for (final k in b.commanderIds)
+        if (b.cards.containsKey(k)) b.cards[k]!,
+    ];
   }
 
   /// Prima partita o partita successiva: si rimescola e si pescano 7 carte.
@@ -120,7 +142,14 @@ class _GameTableScreenState extends State<GameTableScreen> {
       setState(() => _error = 'Non trovo il tuo mazzo: apri il tavolo dal torneo, dopo aver convalidato il mazzo.');
       return;
     }
-    setState(() => _board = GameBoard.newGame(deck, game: m.currentGame));
+    setState(
+      () => _board = GameBoard.newGame(
+        deck,
+        game: m.currentGame,
+        commanders: _commanders,
+        startingLife: board?.lifeAtStart ?? widget.startingLife,
+      ),
+    );
     _save();
   }
 
@@ -136,7 +165,7 @@ class _GameTableScreenState extends State<GameTableScreen> {
 
   /// Incontro finito: il risultato va al torneo (lo registra l'amministratore).
   void _report(MatchState m) {
-    if (_reported) return;
+    if (_reported || widget.freePlay) return;
     _reported = true;
     final report = ResultReport(
       round: widget.match.round,
@@ -240,12 +269,13 @@ class _GameTableScreenState extends State<GameTableScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            const Text('Il risultato e\' stato inviato al torneo.', textAlign: TextAlign.center),
+            if (!widget.freePlay)
+              const Text('Il risultato e\' stato inviato al torneo.', textAlign: TextAlign.center),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.emoji_events),
-              label: const Text('Torna al torneo'),
+              icon: Icon(widget.freePlay ? Icons.meeting_room : Icons.emoji_events),
+              label: Text(widget.freePlay ? 'Torna alla stanza' : 'Torna al torneo'),
             ),
           ],
         ),

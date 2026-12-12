@@ -130,7 +130,9 @@ class _GameTableViewState extends State<GameTableView> {
       false;
 
   /// Dove spostare una carta (tutte le zone tranne quella in cui e').
-  List<(IconData, String, String)> _moveItems(Zone from) => [
+  List<(IconData, String, String)> _moveItems(Zone from, {int? id}) => [
+    if (id != null && b.isCommander(id) && from != Zone.command)
+      (Icons.workspace_premium, 'Rimetti nella zona di comando', 'command'),
     if (from != Zone.hand) (Icons.back_hand, 'Metti in mano', 'hand'),
     if (from != Zone.battlefield) (Icons.play_arrow, 'Metti sul campo', 'battlefield'),
     if (from != Zone.graveyard) (Icons.delete_outline, 'Metti nel cimitero', 'graveyard'),
@@ -149,6 +151,8 @@ class _GameTableViewState extends State<GameTableView> {
         b.move(id, Zone.graveyard);
       case 'exile':
         b.move(id, Zone.exile);
+      case 'command':
+        b.move(id, Zone.command);
       case 'top':
         b.move(id, Zone.library);
       case 'bottom':
@@ -163,6 +167,7 @@ class _GameTableViewState extends State<GameTableView> {
     final card = b.card(id);
     final choice = await _sheet<String>(card.name, [
       (Icons.zoom_in, 'Guarda la carta', 'look'),
+      if (b.isCommander(id)) (Icons.workspace_premium, 'Rimetti nella zona di comando', 'command'),
       if (b.kept && !b.mustBottom) (Icons.play_arrow, 'Gioca', 'play'),
       if (b.kept && !b.mustBottom) (Icons.flip, 'Gioca a faccia in giu\'', 'faceDown'),
       (Icons.delete_outline, 'Scarta (cimitero)', 'graveyard'),
@@ -203,7 +208,7 @@ class _GameTableViewState extends State<GameTableView> {
       (Icons.exposure_plus_1, 'Segnalini sulla carta', 'counters'),
       (Icons.flip, c.faceDown ? 'Gira a faccia in su' : 'Gira a faccia in giu\'', 'flip'),
       (Icons.copy, 'Crea una copia (pedina)', 'copy'),
-      ..._moveItems(Zone.battlefield),
+      ..._moveItems(Zone.battlefield, id: id),
     ]);
     if (!mounted || choice == null) return;
     switch (choice) {
@@ -341,8 +346,45 @@ class _GameTableViewState extends State<GameTableView> {
     );
     if (i == null || !mounted) return;
     final id = ids[i];
-    final choice = await _sheet<String>(b.card(id).name, _moveItems(zone));
+    final choice = await _sheet<String>(b.card(id).name, _moveItems(zone, id: id));
     if (choice != null && mounted) _act(() => _applyMove(id, choice));
+  }
+
+  /// Zona di comando: i comandanti, dove sono e la tassa.
+  Future<void> _commandSheet() async {
+    final ids = b.commanderIds.where(b.cards.containsKey).toList();
+    String where(int id) => switch (b.zoneOf(id)) {
+      Zone.command => 'nella zona di comando',
+      Zone.battlefield => 'sul campo',
+      final z? => 'in ${z.label.toLowerCase()}',
+      null => '',
+    };
+    final i = await showCardsSheet(
+      context,
+      title: ids.length == 1 ? 'Comandante' : 'Comandanti',
+      cards: [for (final id in ids) b.card(id)],
+      hint: [
+        for (final id in ids) '${b.card(id).name}: ${where(id)}, tassa +${b.commanderTax(id)}',
+      ].join('\n'),
+    );
+    if (i == null || !mounted) return;
+    final id = ids[i];
+    final inCommand = b.zoneOf(id) == Zone.command;
+    final choice = await _sheet<String>(b.card(id).name, [
+      (Icons.zoom_in, 'Guarda la carta', 'look'),
+      if (inCommand && b.kept && !b.mustBottom)
+        (Icons.play_arrow, 'Lancia (tassa +${b.commanderTax(id)})', 'cast'),
+      ..._moveItems(b.zoneOf(id) ?? Zone.command, id: id),
+    ], subtitle: 'Tassa del comandante: +${b.commanderTax(id)} mana');
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'look':
+        showGameCard(context, b.card(id));
+      case 'cast':
+        _act(() => b.castCommander(id));
+      default:
+        _act(() => _applyMove(id, choice));
+    }
   }
 
   Future<void> _libraryMenu() async {
@@ -624,6 +666,22 @@ class _GameTableViewState extends State<GameTableView> {
           else ...[
             const Spacer(),
             _stat(Icons.favorite, '${o.life}', color: Colors.redAccent, key: const Key('opp-life')),
+            if (o.commanders.isNotEmpty)
+              _stat(
+                Icons.workspace_premium,
+                '${o.commanders.where((c) => c.$3).length}',
+                key: const Key('opp-commander'),
+                color: Colors.amberAccent,
+                onTap: () => showCardsSheet(
+                  context,
+                  title: 'Comandante di $_oppName',
+                  cards: [for (final c in o.commanders) c.$1],
+                  hint: [
+                    for (final c in o.commanders)
+                      '${c.$1.name}: ${c.$3 ? 'nella zona di comando' : 'in gioco'}, tassa +${c.$2}',
+                  ].join('\n'),
+                ),
+              ),
             for (final e in o.counters.entries)
               _stat(
                 Icons.bubble_chart,
@@ -855,6 +913,14 @@ class _GameTableViewState extends State<GameTableView> {
             onTap: _playerCounters,
           ),
         const Spacer(),
+        if (b.commanderIds.isNotEmpty)
+          _stat(
+            Icons.workspace_premium,
+            '${b.command.length}',
+            key: const Key('my-command'),
+            color: Colors.amberAccent,
+            onTap: _commandSheet,
+          ),
         _stat(Icons.layers, '${b.library.length}', key: const Key('my-library'), onTap: _libraryMenu),
         _stat(
           Icons.delete_outline,

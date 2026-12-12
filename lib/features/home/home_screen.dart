@@ -5,6 +5,9 @@ import '../../data/card_repository.dart';
 import '../../data/drafts/draft_store.dart';
 import '../../data/online/online_prefs.dart';
 import '../../data/online/room_service.dart';
+import '../../core/decks/deck_list.dart';
+import '../decks/free_match_screen.dart';
+import '../decks/my_decks_screen.dart';
 import '../online/online_start_screen.dart';
 import '../online/room_exit.dart';
 import '../online/room_resume_screen.dart';
@@ -86,6 +89,42 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => OnlineStartScreen(repository: repository, drafts: widget.drafts),
     ));
+    await _loadActiveRoom();
+  }
+
+  /// Partita libera con i mazzi importati: si sceglie il formato e si crea la stanza.
+  Future<void> _freeMatch() async {
+    final format = await showModalBottomSheet<PlayFormat>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Che formato giocate?', style: TextStyle(fontWeight: FontWeight.bold))),
+            ListTile(
+              leading: const Icon(Icons.workspace_premium),
+              title: const Text('Commander'),
+              subtitle: const Text('100 carte, comandante, 40 punti vita'),
+              onTap: () => Navigator.pop(c, PlayFormat.commander),
+            ),
+            ListTile(
+              leading: const Icon(Icons.style),
+              title: const Text('Standard e altri formati da 60 carte'),
+              subtitle: const Text('20 punti vita'),
+              onTap: () => Navigator.pop(c, PlayFormat.standard),
+            ),
+            ListTile(
+              leading: const Icon(Icons.casino),
+              title: const Text('Libero'),
+              subtitle: const Text('Qualsiasi mazzo, 20 punti vita'),
+              onTap: () => Navigator.pop(c, PlayFormat.casual),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
+    await FreeMatchScreen.create(context, format: format);
     await _loadActiveRoom();
   }
 
@@ -179,6 +218,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   subtitle: const Text('Un amico ti ha invitato'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _openOnline,
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  key: const Key('free-match'),
+                  leading: const Icon(Icons.people),
+                  title: const Text('Partita 1 contro 1 con i tuoi mazzi'),
+                  subtitle: const Text('Commander o 60 carte, con un amico anche a distanza'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: RoomService.instance == null ? null : _freeMatch,
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  key: const Key('my-decks'),
+                  leading: const Icon(Icons.style),
+                  title: const Text('I miei mazzi'),
+                  subtitle: const Text('Importa da Archidekt o da una lista (Moxfield, Arena, file .txt)'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyDecksScreen())),
                 ),
               ),
               const SizedBox(height: 24),

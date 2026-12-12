@@ -98,12 +98,16 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Salva profilo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Salva profilo'));
     await tester.pump();
     expect(find.textContaining('Scrivi il tuo soprannome'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('nickname')), 'Elminster');
     await tester.enterText(find.byKey(const Key('fullName')), 'Marco');
+    await tester.ensureVisible(find.text('Salva profilo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Salva profilo'));
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
